@@ -1,4 +1,4 @@
-# Finite Difference Method Notes (AeroTwin, Member 2)
+# Finite Difference Method Notes (AeroTwin,)
 
 Purpose: explain the numerical method behind our reference heat solver. This
 solver is the "ground truth" generator for the PINN (training data, validation,

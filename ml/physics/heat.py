@@ -20,3 +20,19 @@ def exact_solution(xyzt: torch.Tensor, alpha: float) -> torch.Tensor:
 def sample_points(n: int, generator: torch.Generator | None = None) -> torch.Tensor:
     """Uniform random (x, y, z, t) points in [0, 1]^4."""
     return torch.rand(n, 4, generator=generator)
+
+
+def sample_boundary(n: int, generator: torch.Generator | None = None) -> torch.Tensor:
+    """Random points on the six faces of the cube, at random times."""
+    points = sample_points(n, generator)
+    axis = torch.randint(0, 3, (n,), generator=generator)  # which of x, y, z
+    side = torch.randint(0, 2, (n,), generator=generator).float()  # face at 0 or 1
+    points[torch.arange(n), axis] = side
+    return points
+
+
+def sample_initial(n: int, generator: torch.Generator | None = None) -> torch.Tensor:
+    """Random points inside the cube at t = 0."""
+    points = sample_points(n, generator)
+    points[:, 3] = 0.0
+    return points

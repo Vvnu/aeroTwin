@@ -51,3 +51,9 @@ npm run dev
 - Added viva questions and reading list in `docs/viva_prep.md`
 - Split Week 1 tasks across the three members (`docs/week1_tasks.md`)
 - Reassigned the 3D viewer to Member 3 and updated the Week 1 task split
+- Prepared the day-wise Week 1 task sheet for all three members
+
+
+
+### 11 Dec 2026
+- Added boundary and initial point sampling with 3 tests (6 tests passing)

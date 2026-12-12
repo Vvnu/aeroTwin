@@ -6,9 +6,9 @@ and the inverse problem for thermal diffusivity).
 
 ## 1. The PDE
 
-Heat (diffusion) equation in 2D, constant diffusivity `alpha` (m^2/s):
+Heat (diffusion) equation in 3D, constant diffusivity `alpha` (m^2/s):
 
-    du/dt = alpha * (d2u/dx2 + d2u/dy2)        on (x, y) in [0, Lx] x [0, Ly], t > 0
+    du/dt = alpha * (d2u/dx2 + d2u/dy2 + d2u/dz2)    on (x, y, z) in [0, Lx] x [0, Ly] x [0, Lz], t > 0
 
 `u(x, y, t)` is temperature. Here `alpha = k / (rho * c_p)`, where `k` is
 thermal conductivity, `rho` density and `c_p` specific heat. In the Week 3
@@ -19,20 +19,23 @@ Needed to make the problem well posed:
 - Initial condition: `u(x, y, 0) = u0(x, y)`
 - Boundary condition (we use Dirichlet): `u = g(x, y, t)` on the boundary
 
-Note: a full blade model would add convection (Navier-Stokes) and 3D geometry.
-Week 1 scope is the 2D conduction core, which is also what the 3D problem
-reduces to in each direction.
+Note: a full blade model would add convection (Navier-Stokes) and the real
+blade geometry. Week 1 solves 3D conduction on a unit cube. The 2D solver
+(`solve_heat_2d`) is kept as a simpler reference, and `solve_heat_3d` is the
+version used for the project.
 
 ## 2. Grid
 
-Uniform grid with `nx` x `ny` points:
+Uniform grid with `nx` x `ny` x `nz` points:
 
     x_i = i * dx,   dx = Lx / (nx - 1),   i = 0..nx-1
     y_j = j * dy,   dy = Ly / (ny - 1),   j = 0..ny-1
+    z_k = k * dz,   dz = Lz / (nz - 1),   k = 0..nz-1
     t_n = n * dt
 
-`u[i, j]^n` approximates `u(x_i, y_j, t_n)`. Index order in code is `u[i, j]`
-with `i` along x, `j` along y (`indexing="ij"`).
+`u[i, j, k]^n` approximates `u(x_i, y_j, z_k, t_n)`. Index order in code is
+`u[i, j, k]` with `i` along x, `j` along y, `k` along z (`indexing="ij"`).
+The 2D solver uses `u[i, j]`.
 
 ## 3. Discretising the derivatives (Taylor series)
 
@@ -53,17 +56,22 @@ Time derivative, forward difference:
 
 Forward Time, Centered Space:
 
-    u^{n+1}[i,j] = u^n[i,j]
-                 + rx * (u^n[i+1,j] - 2u^n[i,j] + u^n[i-1,j])
-                 + ry * (u^n[i,j+1] - 2u^n[i,j] + u^n[i,j-1])
+    u^{n+1}[i,j,k] = u^n[i,j,k]
+                   + rx * (u^n[i+1,j,k] - 2u^n[i,j,k] + u^n[i-1,j,k])
+                   + ry * (u^n[i,j+1,k] - 2u^n[i,j,k] + u^n[i,j-1,k])
+                   + rz * (u^n[i,j,k+1] - 2u^n[i,j,k] + u^n[i,j,k-1])
 
-with `rx = alpha*dt/dx^2`, `ry = alpha*dt/dy^2`.
+with `rx = alpha*dt/dx^2`, `ry = alpha*dt/dy^2`, `rz = alpha*dt/dz^2`.
 
 - Order: first order in time, second in space.
 - Cheap per step, trivial to vectorise with NumPy slicing.
 - **Conditionally stable** (von Neumann analysis, see section 6):
 
-      rx + ry <= 1/2        (for dx = dy: r = alpha*dt/dx^2 <= 1/4)
+      rx + ry + rz <= 1/2   (for dx = dy = dz: r = alpha*dt/dx^2 <= 1/6)
+
+  In 2D the limit is `rx + ry <= 1/2`, which is `r <= 1/4` for equal spacing.
+  Each extra dimension adds one more positive term to the sum, so the allowed
+  time step gets smaller.
 
   Violating this makes errors grow exponentially (checkerboard blow-up). The
   solver checks this condition and raises an error rather than silently
@@ -75,7 +83,7 @@ Average the spatial operator at levels `n` and `n+1`:
 
     (I - dt/2 * alpha * L) u^{n+1} = (I + dt/2 * alpha * L) u^n
 
-where `L` is the 5-point Laplacian matrix (sparse). Each step solves a sparse
+where `L` is the sparse Laplacian matrix (5-point in 2D, 7-point in 3D). Each step solves a sparse
 linear system (we factorise once with `scipy.sparse.linalg.splu` and reuse it,
 because the matrix is constant in time).
 
@@ -86,13 +94,13 @@ because the matrix is constant in time).
 
 ## 6. Stability in short (von Neumann)
 
-Insert a Fourier mode `u = xi^n * exp(i(kx*x + ky*y))` into FTCS. The
+Insert a Fourier mode `u = xi^n * exp(i(kx*x + ky*y + kz*z))` into FTCS. The
 amplification factor is
 
-    xi = 1 - 4 rx sin^2(kx dx / 2) - 4 ry sin^2(ky dy / 2)
+    xi = 1 - 4 rx sin^2(kx dx / 2) - 4 ry sin^2(ky dy / 2) - 4 rz sin^2(kz dz / 2)
 
 Stability needs `|xi| <= 1` for all modes. The worst case is `sin^2 = 1`,
-giving `1 - 4(rx + ry) >= -1`, so `rx + ry <= 1/2`.
+giving `1 - 4(rx + ry + rz) >= -1`, so `rx + ry + rz <= 1/2`.
 
 For Crank-Nicolson `xi = (1 - a)/(1 + a)` with `a >= 0`, so `|xi| <= 1` always.
 
@@ -102,9 +110,15 @@ Method of exact solutions. With `u = 0` on the boundary of the unit square and
 
     u0(x, y) = sin(pi x) sin(pi y)
 
-the exact solution is
+the exact solution in 2D is
 
     u(x, y, t) = exp(-2 alpha pi^2 t) * sin(pi x) * sin(pi y)
+
+In 3D, with `u0(x, y, z) = sin(pi x) sin(pi y) sin(pi z)` on the unit cube:
+
+    u(x, y, z, t) = exp(-3 alpha pi^2 t) * sin(pi x) * sin(pi y) * sin(pi z)
+
+This is the same function the PINN code uses in `ml/physics/heat.py`.
 
 We check:
 

@@ -53,7 +53,8 @@ npm run dev
 - Reassigned the 3D viewer to Member 3 and updated the Week 1 task split
 - Prepared the day-wise Week 1 task sheet for all three members
 
-
-
 ### 11 Dec 2026
 - Added boundary and initial point sampling with 3 tests (6 tests passing)
+
+### 12 Dec 2026
+- Compared three network sizes (`ml/experiments.py`); results in `docs/experiments.md`. Kept 4 x 64.

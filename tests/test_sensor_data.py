@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from data.generate_sensor_data import CONFIG, generate, reference_field, truth  # noqa: E402
+from data.generate_sensor_data import CONFIG, clean, generate, reference_field, truth  # noqa: E402
 
 
 def test_generation_is_reproducible():
@@ -40,3 +40,20 @@ def test_noise_level_matches_config():
 def test_reference_field_matches_exact():
     _, err = reference_field()
     assert err < 2e-3
+
+
+def test_clean_data_has_no_dropouts_or_outliers():
+    df, _ = generate()
+    c = clean(df)
+    assert not c.T_measured.isna().any()
+    assert len(c) == len(df) - df.T_measured.isna().sum() - df.is_outlier.sum()
+    assert list(c.columns) == ["x", "y", "z", "t", "T_measured"]
+
+
+def test_committed_clean_file_matches_generator():
+    import pandas as pd
+
+    df, _ = generate()
+    saved = pd.read_csv(Path(__file__).resolve().parents[1] / "data" / "sensor_data_clean.csv")
+    assert len(saved) == len(clean(df))
+    assert np.allclose(saved.T_measured.values, clean(df).T_measured.values, atol=1e-6)

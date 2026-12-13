@@ -21,25 +21,34 @@ def relative_l2(model, alpha: float, device: str) -> float:
         return (torch.linalg.norm(model(pts) - true) / torch.linalg.norm(true)).item()
 
 
+def train(cfg: dict, steps: int | None = None, device: str = "cpu", verbose: bool = True):
+    """Train the baseline. Returns the model and the loss at every step."""
+    steps = steps or cfg["train"]["steps"]
+    torch.manual_seed(cfg["seed"])
+    model = TemperatureNet(**cfg["model"]).to(device)
+    opt = torch.optim.Adam(model.parameters(), lr=cfg["train"]["lr"])
+    losses: list[float] = []
+
+    for step in range(1, steps + 1):
+        pts = sample_points(cfg["train"]["batch_size"]).to(device)
+        loss = torch.mean((model(pts) - exact_solution(pts, cfg["alpha"])) ** 2)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        losses.append(loss.item())
+        if verbose and (step % 500 == 0 or step == steps):
+            print(f"step {step:5d}  mse {losses[-1]:.2e}")
+    return model, losses
+
+
 def main() -> None:
     cfg = yaml.safe_load(CONFIG.read_text())
     parser = argparse.ArgumentParser()
     parser.add_argument("--steps", type=int, default=cfg["train"]["steps"])
     args = parser.parse_args()
 
-    torch.manual_seed(cfg["seed"])
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = TemperatureNet(**cfg["model"]).to(device)
-    opt = torch.optim.Adam(model.parameters(), lr=cfg["train"]["lr"])
-
-    for step in range(1, args.steps + 1):
-        pts = sample_points(cfg["train"]["batch_size"]).to(device)
-        loss = torch.mean((model(pts) - exact_solution(pts, cfg["alpha"])) ** 2)
-        opt.zero_grad()
-        loss.backward()
-        opt.step()
-        if step % 500 == 0 or step == args.steps:
-            print(f"step {step:5d}  mse {loss.item():.2e}")
+    model, _ = train(cfg, args.steps, device)
 
     print(f"device: {device}")
     print(f"relative L2 error: {relative_l2(model, cfg['alpha'], device):.4f}")

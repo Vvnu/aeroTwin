@@ -5,7 +5,7 @@ Infotact Solutions internship project, 10 Dec 2026 to 10 Jan 2027.
 
 ## Current status
 
-Week 1 of 4, as of 12 Dec 2026. The model does **not** use a physics loss yet, and the
+Week 1 of 4, as of 13 Dec 2026. The model does **not** use a physics loss yet, and the
 blade is a generated placeholder shape that is not connected to the model.
 
 | Part | Status |
@@ -14,6 +14,8 @@ blade is a generated placeholder shape that is not connected to the model.
 | Baseline PyTorch model (supervised, 3D) | Done |
 | Boundary and initial point sampling | Done |
 | Finite difference solver (2D and 3D) | Done |
+| Training loss curve and evaluation script | Done |
+| Synthetic noisy sensor data | Done |
 | 3D blade viewer (React + Three.js) | Done, no heatmap yet |
 | Physics loss with DeepXDE, collocation points | Week 2 |
 | Temperature heatmap on the blade | Mid review |
@@ -59,6 +61,12 @@ Baseline model (about 6.3% relative L2 error):
 python -m ml.train
 ```
 
+Evaluation (saves `docs/loss_curve.png` and prints accuracy and heat equation checks):
+
+```bash
+python -m ml.evaluate
+```
+
 Network size comparison (writes nothing, prints a table):
 
 ```bash
@@ -87,7 +95,9 @@ the blade. Drag to rotate and scroll to zoom. Stop the server with Ctrl+C.
 - `ml/physics/` 3D heat equation, exact solution, point sampling
 - `ml/models/` neural network
 - `ml/train.py` baseline training script
+- `ml/evaluate.py` loss curve and evaluation of the baseline
 - `ml/experiments.py` network size comparison
+- `data/` synthetic sensor data and the finite difference reference field
 - `solver/heat_fd.py` finite difference solver (2D and 3D)
 - `frontend/` React and Three.js dashboard
 - `tests/` automated checks
@@ -118,3 +128,12 @@ the blade. Drag to rotate and scroll to zoom. Stop the server with Ctrl+C.
 - Praveen: added the procedural blade geometry
 - Extended the solver to 3D (`solve_heat_3d`) with 8 new tests, corrected the finite difference notes, and displayed the blade in the viewer (committed on `vini`, to be reviewed by Soujanya and Praveen)
 - 25 tests pass
+
+### 13 Dec 2026
+- V: turned training into a reusable `train()` function that records the loss at every step
+- V: added `ml/evaluate.py`, which saves the loss curve (`docs/loss_curve.png`) and reports accuracy, error over time and the heat equation residual (`docs/evaluation.md`)
+- V: added 4 tests and new viva questions
+- V: changed `data/generate_sensor_data.py` so it also writes `data/sensor_data_clean.csv` (the committed file was one row short and had no generator), added 2 tests, and removed duplicate entries from `requirements.txt`
+- Soujanya: generated 3D synthetic noisy sensor data and the finite difference reference field (`data/`)
+- Praveen: improved the 3D blade viewer
+- 36 tests pass

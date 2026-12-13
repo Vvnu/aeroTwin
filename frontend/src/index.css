@@ -6,3 +6,5 @@ body { margin: 0; background: #0b1220; color: #e6edf7; }
 .app-header h1 { margin: 0; font-size: 1.6rem; letter-spacing: 0.04em; }
 .app-header p { margin: 4px 0 0; color: #8fa3c4; }
 .viewer { flex: 1; min-height: 480px; overflow: hidden; }
+.viewer { height: calc(100vh - 82px); min-height: 420px; }
+.viewer canvas { display: block; }

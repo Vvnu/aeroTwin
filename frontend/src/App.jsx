@@ -1,4 +1,4 @@
-import Blade3D from './components/Blade3D.jsx'
+import Blade3D from './components/Blade3D'
 
 export default function App() {
   return (

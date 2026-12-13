@@ -1,59 +1,103 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { createBladeGeometry } from './bladeGeometry.js'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { createBladeGeometry } from './bladeGeometry'
 
-export default function Blade3D() {
+const HOME_POSITION = new THREE.Vector3(5, 4, 7)
+const HOME_TARGET = new THREE.Vector3(0.3, 3, 0)
+
+export default function Blade3D({ wireframe = false, resetKey = 0 }) {
   const mountRef = useRef(null)
+  const materialRef = useRef(null)
+  const cameraRef = useRef(null)
+  const controlsRef = useRef(null)
 
+  // Build the scene once
   useEffect(() => {
-    const el = mountRef.current
+    const mount = mountRef.current
+
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100)
-    camera.position.set(6, 4, 9)
+    scene.background = new THREE.Color(0x0b1220)
+
+    const camera = new THREE.PerspectiveCamera(45, mount.clientWidth / mount.clientHeight, 0.1, 100)
+    camera.position.copy(HOME_POSITION)
 
     const renderer = new THREE.WebGLRenderer({ antialias: true })
-    renderer.setPixelRatio(window.devicePixelRatio)
-    renderer.setClearColor(0x0b1220)
-    el.appendChild(renderer.domElement)
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.setSize(mount.clientWidth, mount.clientHeight)
+    mount.appendChild(renderer.domElement)
+
+    // Mouse rotation, zoom and pan
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = true
+    controls.target.copy(HOME_TARGET)
+    controls.update()
+
+    // Lights
+    scene.add(new THREE.AmbientLight(0xffffff, 0.45))
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2)
+    keyLight.position.set(5, 8, 6)
+    scene.add(keyLight)
+    const fillLight = new THREE.DirectionalLight(0x6fa8ff, 1.0)
+    fillLight.position.set(-6, 3, -4)
+    scene.add(fillLight)
+
+    // Floor grid and blade
+    scene.add(new THREE.GridHelper(12, 24, 0x2c3d60, 0x1c2842))
 
     const geometry = createBladeGeometry()
-    geometry.center()
     const material = new THREE.MeshStandardMaterial({
-      color: 0x9fb3c8,
-      metalness: 0.4,
+      color: 0xaab8c8,
+      metalness: 0.3,
       roughness: 0.45,
       side: THREE.DoubleSide,
     })
     scene.add(new THREE.Mesh(geometry, material))
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x223344, 1.5))
-    const sun = new THREE.DirectionalLight(0xffffff, 2)
-    sun.position.set(5, 8, 6)
-    scene.add(sun)
 
-    const controls = new OrbitControls(camera, renderer.domElement)
-
-    const resize = () => {
-      const { clientWidth: w, clientHeight: h } = el
-      renderer.setSize(w, h)
-      camera.aspect = w / Math.max(h, 1)
-      camera.updateProjectionMatrix()
+    let frameId
+    const animate = () => {
+      frameId = requestAnimationFrame(animate)
+      controls.update()
+      renderer.render(scene, camera)
     }
-    const observer = new ResizeObserver(resize)
-    observer.observe(el)
-    resize()
-    renderer.setAnimationLoop(() => renderer.render(scene, camera))
+    animate()
+
+    const onResize = () => {
+      camera.aspect = mount.clientWidth / mount.clientHeight
+      camera.updateProjectionMatrix()
+      renderer.setSize(mount.clientWidth, mount.clientHeight)
+    }
+    window.addEventListener('resize', onResize)
+
+    materialRef.current = material
+    cameraRef.current = camera
+    controlsRef.current = controls
 
     return () => {
-      renderer.setAnimationLoop(null)
-      observer.disconnect()
+      cancelAnimationFrame(frameId)
+      window.removeEventListener('resize', onResize)
       controls.dispose()
       geometry.dispose()
       material.dispose()
       renderer.dispose()
-      el.removeChild(renderer.domElement)
+      mount.removeChild(renderer.domElement)
     }
   }, [])
 
-  return <div ref={mountRef} className="viewer" />
+  // Wireframe on/off (used on Day 4)
+  useEffect(() => {
+    if (materialRef.current) materialRef.current.wireframe = wireframe
+  }, [wireframe])
+
+  // Reset camera when resetKey changes (used on Day 4)
+  useEffect(() => {
+    const camera = cameraRef.current
+    const controls = controlsRef.current
+    if (!camera || !controls) return
+    camera.position.copy(HOME_POSITION)
+    controls.target.copy(HOME_TARGET)
+    controls.update()
+  }, [resetKey])
+
+  return <div className="viewer" ref={mountRef} />
 }

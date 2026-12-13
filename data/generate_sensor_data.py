@@ -21,6 +21,9 @@ also saved on a grid so the PINN can be validated over the whole cube.
 Usage (from the repository root):  python data/generate_sensor_data.py
 Outputs in data/:
     sensor_data.csv        noisy readings (+ ground-truth columns for evaluation only)
+    sensor_data_clean.csv  same readings without dropouts and flagged outliers; columns x, y, z, t, T_measured
+                           (cleaned using the is_outlier flag, so it is the best case; a real
+                           pipeline has to detect the outliers itself)
     sensor_metadata.json   true parameters and noise settings
     reference_field.npz    FD solution, 21 x 21 x 21 grid, 21 time points
 """
@@ -106,9 +109,16 @@ def reference_field(c=CONFIG):
     return res, float(err)
 
 
+def clean(df):
+    """Keep only readings with a value and no injected outlier."""
+    keep = df["T_measured"].notna() & ~df["is_outlier"]
+    return df.loc[keep, ["x", "y", "z", "t", "T_measured"]]
+
+
 def main():
     df, tp = generate()
     df.to_csv(OUT / "sensor_data.csv", index=False, float_format="%.6f")
+    clean(df).to_csv(OUT / "sensor_data_clean.csv", index=False, float_format="%.6f")
 
     res, fd_err = reference_field()
     np.savez_compressed(

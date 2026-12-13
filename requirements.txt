@@ -1,12 +1,10 @@
-numpy
+numpy>=1.26
 scipy
 pandas
 matplotlib
-pytest
+pytest>=8.0
 nbformat
 nbconvert
 ipykernel
 torch>=2.2
-numpy>=1.26
 PyYAML>=6.0
-pytest>=8.0

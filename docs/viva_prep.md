@@ -45,3 +45,23 @@ Simple cube geometry so far, synthetic data, no physics loss yet, no validation 
 3. Raissi et al., PINNs part I: https://arxiv.org/abs/1711.10561
 4. Raissi et al., PINNs part II (discovering equations): https://arxiv.org/abs/1711.10566
 5. Karniadakis et al., Physics-informed machine learning (review): https://doi.org/10.1038/s42254-021-00314-5
+
+## Added on 13 Dec: training and evaluation
+
+**What is a loss curve?**
+A plot of the training loss against the step number. A falling curve means the model is learning.
+
+**Why is the y axis logarithmic?**
+The loss falls by two orders of magnitude. A log scale keeps both the early and the late progress visible.
+
+**Why does the curve have spikes?**
+Each step uses a different random batch, so the loss at a single step is noisy. The moving average shows the trend.
+
+**Your temperature error is 6%. Why is the heat equation residual 36%?**
+The residual uses derivatives of the network, and derivatives amplify small errors. The model was trained on answers, not on the equation.
+
+**What is the PDE residual?**
+dT/dt - alpha * (T_xx + T_yy + T_zz). It is zero when T obeys the heat equation.
+
+**Is 6% error good?**
+For a 3000 step baseline on a known smooth function, it is a start. It is not a result about the real problem, because the model was shown the answers.

@@ -8,3 +8,10 @@ body { margin: 0; background: #0b1220; color: #e6edf7; }
 .viewer { flex: 1; min-height: 480px; overflow: hidden; }
 .viewer { height: calc(100vh - 82px); min-height: 420px; }
 .viewer canvas { display: block; }
+.app-header { display: flex; justify-content: space-between; align-items: center; }
+.toolbar { display: flex; gap: 8px; }
+.toolbar button {
+  background: #16223c; color: #e6edf7; border: 1px solid #2c3d60;
+  padding: 8px 14px; border-radius: 6px; cursor: pointer; font: inherit;
+}
+.toolbar button:hover { background: #1f3052; }

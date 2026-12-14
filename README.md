@@ -8,28 +8,28 @@ Infotact Solutions internship project, 10 Dec 2026 to 10 Jan 2027.
 Week 1 of 4, as of 13 Dec 2026. The model does **not** use a physics loss yet, and the
 blade is a generated placeholder shape that is not connected to the model.
 
-| Part | Status |
-|---|---|
-| 3D heat equation and exact test solution | Done |
-| Baseline PyTorch model (supervised, 3D) | Done |
-| Boundary and initial point sampling | Done |
-| Finite difference solver (2D and 3D) | Done |
-| Training loss curve and evaluation script | Done |
-| Synthetic noisy sensor data | Done |
-| 3D blade viewer (React + Three.js) | Done, no heatmap yet |
-| Physics loss with DeepXDE, collocation points | Week 2 |
-| Temperature heatmap on the blade | Mid review |
-| Inverse problem, time slider | Week 3 |
-| GPU optimisation, comparison charts | Week 4 |
-| FastAPI backend, SQLite, deployment | Planned |
+| Part                                          | Status               |
+| --------------------------------------------- | -------------------- |
+| 3D heat equation and exact test solution      | Done                 |
+| Baseline PyTorch model (supervised, 3D)       | Done                 |
+| Boundary and initial point sampling           | Done                 |
+| Finite difference solver (2D and 3D)          | Done                 |
+| Training loss curve and evaluation script     | Done                 |
+| Synthetic noisy sensor data                   | Done                 |
+| 3D blade viewer (React + Three.js)            | Done, no heatmap yet |
+| Physics loss with DeepXDE, collocation points | Week 2               |
+| Temperature heatmap on the blade              | Mid review           |
+| Inverse problem, time slider                  | Week 3               |
+| GPU optimisation, comparison charts           | Week 4               |
+| FastAPI backend, SQLite, deployment           | Planned              |
 
 ## Team and branches
 
-| Member | Branch | Area |
-|---|---|---|
-| V (lead) | `vini` | PINN model, sampling, experiments |
+| Member   | Branch                    | Area                                  |
+| -------- | ------------------------- | ------------------------------------- |
+| V (lead) | `vini`                    | PINN model, sampling, experiments     |
 | Soujanya | `feature/Intern_Soujanya` | Finite difference solver, sensor data |
-| Praveen | `Praveen` | React dashboard, 3D blade |
+| Praveen  | `Praveen`                 | React dashboard, 3D blade             |
 
 Each member commits to their own branch every day. Changes reach `main` through pull
 requests that the lead reviews.
@@ -112,17 +112,20 @@ the blade. Drag to rotate and scroll to zoom. Stop the server with Ctrl+C.
 ## Progress log
 
 ### 10 Dec 2026
+
 - V: set up the repository and the 3D heat equation with an exact solution
 - V: built the baseline network (4 inputs, 4 tanh layers of 64, 1 output); relative L2 error 0.0629
 - V: added 3 tests, viva notes and the Week 1 task split
 - Soujanya: wrote the finite difference method notes
 
 ### 11 Dec 2026
+
 - V: added boundary and initial point sampling with 3 tests
 - Soujanya: wrote the finite difference heat solver (FTCS and Crank-Nicolson)
 - Praveen: created the React dashboard skeleton
 
 ### 12 Dec 2026
+
 - V: compared three network sizes (`docs/experiments.md`); kept depth 4, width 64
 - Soujanya: tested the solver against the exact solution
 - Praveen: added the procedural blade geometry
@@ -130,6 +133,7 @@ the blade. Drag to rotate and scroll to zoom. Stop the server with Ctrl+C.
 - 25 tests pass
 
 ### 13 Dec 2026
+
 - V: turned training into a reusable `train()` function that records the loss at every step
 - V: added `ml/evaluate.py`, which saves the loss curve (`docs/loss_curve.png`) and reports accuracy, error over time and the heat equation residual (`docs/evaluation.md`)
 - V: added 4 tests and new viva questions
@@ -137,3 +141,9 @@ the blade. Drag to rotate and scroll to zoom. Stop the server with Ctrl+C.
 - Soujanya: generated 3D synthetic noisy sensor data and the finite difference reference field (`data/`)
 - Praveen: improved the 3D blade viewer
 - 36 tests pass
+
+### 14 Dec 2026
+
+- V: reviewed merged data and frontend work and added the team work distribution document
+- Soujanya: continued preparation of the data analysis and final sensor-data review
+- Praveen: prepared the frontend README and dashboard screenshot for review

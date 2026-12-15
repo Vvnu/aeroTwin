@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { createBladeGeometry } from './bladeGeometry'
+import { applyVertexColors, fakeField } from './colorMap'
 
 const HOME_POSITION = new THREE.Vector3(5, 4, 7)
 const HOME_TARGET = new THREE.Vector3(0.3, 3, 0)
@@ -46,8 +47,11 @@ export default function Blade3D({ wireframe = false, resetKey = 0 }) {
     scene.add(new THREE.GridHelper(12, 24, 0x2c3d60, 0x1c2842))
 
     const geometry = createBladeGeometry()
+    applyVertexColors(geometry, fakeField(geometry))
     const material = new THREE.MeshStandardMaterial({
       color: 0xaab8c8,
+      color: 0xffffff,
+      vertexColors: true,
       metalness: 0.3,
       roughness: 0.45,
       side: THREE.DoubleSide,

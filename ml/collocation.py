@@ -1,4 +1,4 @@
-"""Collocation points for the PINN (Week 2, Day 1).
+"""Collocation points for the PINN.
 
 A PINN enforces the physics at a cloud of "collocation points" instead of on a
 mesh. Three groups are needed for the 3D heat equation on the unit cube:

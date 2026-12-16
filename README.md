@@ -147,3 +147,4 @@ the blade. Drag to rotate and scroll to zoom. Stop the server with Ctrl+C.
 - V: reviewed merged data and frontend work and added the team work distribution document
 - Soujanya: continued preparation of the data analysis and final sensor-data review
 - Praveen: prepared the frontend README and dashboard screenshot for review
+

@@ -49,7 +49,6 @@ export default function Blade3D({ wireframe = false, resetKey = 0 }) {
     const geometry = createBladeGeometry()
     applyVertexColors(geometry, fakeField(geometry))
     const material = new THREE.MeshStandardMaterial({
-      color: 0xaab8c8,
       color: 0xffffff,
       vertexColors: true,
       metalness: 0.3,

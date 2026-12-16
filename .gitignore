@@ -9,3 +9,4 @@ outputs/
 # Infotact documents are confidential
 *.pdf
 .env
+.DS_Store

@@ -29,3 +29,14 @@ Open the local link printed in the terminal (usually http://localhost:5173).
 
 ## Screenshot
 ![AeroTwin blade viewer](viewer.png)
+
+## Mesh export
+`node scripts/exportMesh.mjs` writes `public/mesh_vertices.json`: 1968 blade
+vertices scaled to the unit cube, per axis, in the same order as the viewer's
+geometry (so predictions can be matched vertex by vertex).
+
+Scale factors (from the script output):
+- min:  [-0.481761, 0, -0.303765]
+- size: [1.509176, 6, 0.84736]
+
+To go back to the original blade coordinates: `original = unit * size + min`.

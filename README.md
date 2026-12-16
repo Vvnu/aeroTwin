@@ -5,7 +5,7 @@ Infotact Solutions internship project, 10 Dec 2026 to 10 Jan 2027.
 
 ## Current status
 
-Week 1 of 4, as of 13 Dec 2026. The model does **not** use a physics loss yet, and the
+Week 2 of 4, as of 15 Dec 2026. The model does **not** use a physics loss yet, and the
 blade is a generated placeholder shape that is not connected to the model.
 
 | Part                                          | Status               |
@@ -17,7 +17,7 @@ blade is a generated placeholder shape that is not connected to the model.
 | Training loss curve and evaluation script     | Done                 |
 | Synthetic noisy sensor data                   | Done                 |
 | 3D blade viewer (React + Three.js)            | Done, no heatmap yet |
-| Physics loss with DeepXDE, collocation points | Week 2               |
+| Physics loss with DeepXDE, collocation points | Week 2, in progress   |
 | Temperature heatmap on the blade              | Mid review           |
 | Inverse problem, time slider                  | Week 3               |
 | GPU optimisation, comparison charts           | Week 4               |
@@ -67,6 +67,12 @@ Evaluation (saves `docs/loss_curve.png` and prints accuracy and heat equation ch
 python -m ml.evaluate
 ```
 
+DeepXDE PINN starter (about 3 minutes on CPU):
+
+```bash
+python -m ml.pinn_deepxde --iterations 3000
+```
+
 Network size comparison (writes nothing, prints a table):
 
 ```bash
@@ -97,6 +103,8 @@ the blade. Drag to rotate and scroll to zoom. Stop the server with Ctrl+C.
 - `ml/train.py` baseline training script
 - `ml/evaluate.py` loss curve and evaluation of the baseline
 - `ml/experiments.py` network size comparison
+- `ml/pinn_deepxde.py` DeepXDE 3D heat PINN (Week 2 starter)
+- `docs/week2_plan.md` Week 2 plan, `docs/work_distribution.md` week-wise tasks
 - `data/` synthetic sensor data and the finite difference reference field
 - `solver/heat_fd.py` finite difference solver (2D and 3D)
 - `frontend/` React and Three.js dashboard
@@ -144,6 +152,12 @@ the blade. Drag to rotate and scroll to zoom. Stop the server with Ctrl+C.
 
 ### 14 Dec 2026
 
-- V: reviewed merged data and frontend work and added the team work distribution document
-- Soujanya: continued preparation of the data analysis and final sensor-data review
-- Praveen: prepared the frontend README and dashboard screenshot for review
+- V: added the team work distribution document
+- Soujanya: EDA notebook on the sensor data (`notebooks/eda_sensor_data.ipynb`)
+- Praveen: wireframe and reset view buttons, frontend README with screenshot
+
+### 15 Dec 2026
+
+- V: re-checked all Week 1 work (36 tests pass, frontend lint and build clean) and wrote the Week 2 plan (`docs/week2_plan.md`)
+- V: replaced `docs/work_distribution.md` with week-wise tasks for all weeks
+- V: added the DeepXDE starter `ml/pinn_deepxde.py` and `deepxde` to `requirements.txt`; a 3000 iteration test run reached 3.6% error and 0.013 residual without using the exact solution

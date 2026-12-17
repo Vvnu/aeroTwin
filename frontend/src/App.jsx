@@ -1,9 +1,79 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Blade3D from './components/Blade3D'
+import Legend from './components/Legend'
+
+const VERTEX_COUNT = 1968 // 41 rings x 48 points, same as mesh_vertices.json
+
+// Returns a message if the file has the wrong shape, otherwise null
+function checkPredictions(data) {
+  if (!data || !Array.isArray(data.times) || !Array.isArray(data.values)) {
+    return 'predictions.json needs "times" and "values" lists'
+  }
+  if (data.values.length !== data.times.length) {
+    return 'predictions.json: "values" needs one row per time'
+  }
+  if (data.values.some((row) => !Array.isArray(row) || row.length !== VERTEX_COUNT)) {
+    return `predictions.json: each row needs ${VERTEX_COUNT} numbers, one per blade vertex`
+  }
+  return null
+}
+
+function valueRange(data) {
+  if (Number.isFinite(data.min) && Number.isFinite(data.max)) {
+    return { min: data.min, max: data.max }
+  }
+  let min = Infinity
+  let max = -Infinity
+  for (const row of data.values) {
+    for (const v of row) {
+      if (v < min) min = v
+      if (v > max) max = v
+    }
+  }
+  return { min, max }
+}
 
 export default function App() {
   const [wireframe, setWireframe] = useState(false)
   const [resetKey, setResetKey] = useState(0)
+  const [predictions, setPredictions] = useState({ status: 'loading', data: null, error: '' })
+
+  // Load predictions.json once, with loading and error states
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function load() {
+      try {
+        const res = await fetch('/predictions.json', { signal: controller.signal })
+        if (!res.ok) throw new Error(`predictions.json not found (HTTP ${res.status})`)
+        let data
+        try {
+          data = await res.json()
+        } catch {
+          throw new Error('predictions.json is missing or is not valid JSON')
+        }
+        const problem = checkPredictions(data)
+        if (problem) throw new Error(problem)
+        setPredictions({ status: 'ready', data, error: '' })
+      } catch (err) {
+        if (err.name === 'AbortError') return
+        setPredictions({ status: 'error', data: null, error: err.message })
+      }
+    }
+
+    load()
+    return () => controller.abort()
+  }, [])
+
+  // Legend range: from the file when loaded, otherwise the demo field range
+  const range = predictions.status === 'ready' ? valueRange(predictions.data) : { min: 0, max: 1 }
+
+  let message = 'Loading predictions...'
+  if (predictions.status === 'ready') {
+    message = `Predictions loaded: ${predictions.data.times.length} time steps`
+  } else if (predictions.status === 'error') {
+    message = `${predictions.error}. Showing the demo field instead.`
+  }
 
   return (
     <div className="app">
@@ -19,7 +89,11 @@ export default function App() {
           <button onClick={() => setResetKey((k) => k + 1)}>Reset view</button>
         </div>
       </header>
-      <Blade3D wireframe={wireframe} resetKey={resetKey} />
+      <div className="stage">
+        <Blade3D wireframe={wireframe} resetKey={resetKey} />
+        <Legend min={range.min} max={range.max} />
+        <div className={`status status-${predictions.status}`}>{message}</div>
+      </div>
     </div>
   )
 }

@@ -15,3 +15,20 @@ body { margin: 0; background: #0b1220; color: #e6edf7; }
   padding: 8px 14px; border-radius: 6px; cursor: pointer; font: inherit;
 }
 .toolbar button:hover { background: #1f3052; }
+.stage { position: relative; }
+.legend {
+  position: absolute; top: 24px; right: 24px;
+  background: rgba(11, 18, 32, 0.85); border: 1px solid #2c3d60;
+  border-radius: 8px; padding: 12px 14px;
+}
+.legend-title { font-size: 0.8rem; color: #8fa3c4; margin-bottom: 8px; }
+.legend-body { display: flex; gap: 8px; }
+.legend-bar { width: 16px; height: 180px; border-radius: 4px; border: 1px solid #2c3d60; }
+.legend-labels { display: flex; flex-direction: column; justify-content: space-between; font-size: 0.8rem; }
+.status {
+  position: absolute; left: 24px; bottom: 24px; max-width: 480px;
+  padding: 8px 12px; border-radius: 6px; font-size: 0.85rem;
+  background: rgba(22, 34, 60, 0.9); border: 1px solid #2c3d60; pointer-events: none;
+}
+.status-error { border-color: #b4532a; color: #ffb48a; }
+.status-ready { border-color: #2f7d4f; color: #9be3b4; }

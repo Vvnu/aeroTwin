@@ -8,3 +8,4 @@ nbconvert
 ipykernel
 torch>=2.2
 PyYAML>=6.0
+deepxde>=1.15

@@ -7,11 +7,12 @@ import { applyVertexColors, fakeField } from './colorMap'
 const HOME_POSITION = new THREE.Vector3(5, 4, 7)
 const HOME_TARGET = new THREE.Vector3(0.3, 3, 0)
 
-export default function Blade3D({ wireframe = false, resetKey = 0 }) {
+export default function Blade3D({ wireframe = false, resetKey = 0, values = null, min = 0, max = 1 })  {
   const mountRef = useRef(null)
   const materialRef = useRef(null)
   const cameraRef = useRef(null)
   const controlsRef = useRef(null)
+  const geometryRef = useRef(null)
 
   // Build the scene once
   useEffect(() => {
@@ -48,6 +49,7 @@ export default function Blade3D({ wireframe = false, resetKey = 0 }) {
 
     const geometry = createBladeGeometry()
     applyVertexColors(geometry, fakeField(geometry))
+    geometryRef.current = geometry
     const material = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
@@ -86,6 +88,14 @@ export default function Blade3D({ wireframe = false, resetKey = 0 }) {
       mount.removeChild(renderer.domElement)
     }
   }, [])
+
+    // Recolour the blade when the values or the range change
+  useEffect(() => {
+    const geometry = geometryRef.current
+    if (!geometry) return
+    applyVertexColors(geometry, values ?? fakeField(geometry), min, max)
+  }, [values, min, max])
+
 
   // Wireframe on/off (used on Day 4)
   useEffect(() => {

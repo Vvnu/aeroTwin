@@ -5,7 +5,7 @@ const GRADIENT = `linear-gradient(to top, ${Array.from({ length: 11 }, (_, i) =>
   valueToColor(i / 10).getStyle(),
 ).join(', ')})`
 
-const format = (v) => (Number.isFinite(v) ? v.toFixed(2) : '-')
+const format = (v) => (Number.isFinite(v) ? v.toFixed(Math.abs(v) >= 100 ? 0 : 2) : '-')
 
 export default function Legend({ min, max, label = 'Temperature' }) {
   return (

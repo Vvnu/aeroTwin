@@ -7,13 +7,13 @@ const VERTEX_COUNT = 1968 // 41 rings x 48 points, same as mesh_vertices.json
 // Returns a message if the file has the wrong shape, otherwise null
 function checkPredictions(data) {
   if (!data || !Array.isArray(data.times) || !Array.isArray(data.values)) {
-    return 'predictions.json needs "times" and "values" lists'
+    return 'predictions file needs "times" and "values" lists'
   }
   if (data.values.length !== data.times.length) {
-    return 'predictions.json: "values" needs one row per time'
+    return 'predictions file: "values" needs one row per time'
   }
   if (data.values.some((row) => !Array.isArray(row) || row.length !== VERTEX_COUNT)) {
-    return `predictions.json: each row needs ${VERTEX_COUNT} numbers, one per blade vertex`
+    return `predictions file: each row needs ${VERTEX_COUNT} numbers, one per blade vertex`
   }
   return null
 }
@@ -33,31 +33,49 @@ function valueRange(data) {
   return { min, max }
 }
 
+async function fetchPredictions(url, signal) {
+  const res = await fetch(url, { signal })
+  if (!res.ok) throw new Error(`${url} not found (HTTP ${res.status})`)
+  let data
+  try {
+    data = await res.json()
+  } catch {
+    throw new Error(`${url} is missing or is not valid JSON`)
+  }
+  const problem = checkPredictions(data)
+  if (problem) throw new Error(problem)
+  return data
+}
+
 export default function App() {
   const [wireframe, setWireframe] = useState(false)
   const [resetKey, setResetKey] = useState(0)
-  const [predictions, setPredictions] = useState({ status: 'loading', data: null, error: '' })
+  const [timeIndex, setTimeIndex] = useState(0)
+  const [predictions, setPredictions] = useState({
+    status: 'loading',
+    data: null,
+    source: '',
+    error: '',
+  })
 
-  // Load predictions.json once, with loading and error states
+  // Load predictions.json, or the demo file if the real one is not there yet
   useEffect(() => {
     const controller = new AbortController()
+    const { signal } = controller
 
     async function load() {
       try {
-        const res = await fetch('/predictions.json', { signal: controller.signal })
-        if (!res.ok) throw new Error(`predictions.json not found (HTTP ${res.status})`)
-        let data
-        try {
-          data = await res.json()
-        } catch {
-          throw new Error('predictions.json is missing or is not valid JSON')
-        }
-        const problem = checkPredictions(data)
-        if (problem) throw new Error(problem)
-        setPredictions({ status: 'ready', data, error: '' })
+        const data = await fetchPredictions('/predictions.json', signal)
+        setPredictions({ status: 'ready', data, source: 'real', error: '' })
       } catch (err) {
         if (err.name === 'AbortError') return
-        setPredictions({ status: 'error', data: null, error: err.message })
+        try {
+          const demo = await fetchPredictions('/predictions_demo.json', signal)
+          setPredictions({ status: 'ready', data: demo, source: 'demo', error: '' })
+        } catch (demoErr) {
+          if (demoErr.name === 'AbortError') return
+          setPredictions({ status: 'error', data: null, source: '', error: err.message })
+        }
       }
     }
 
@@ -65,14 +83,17 @@ export default function App() {
     return () => controller.abort()
   }, [])
 
-  // Legend range: from the file when loaded, otherwise the demo field range
-  const range = predictions.status === 'ready' ? valueRange(predictions.data) : { min: 0, max: 1 }
+  const ready = predictions.status === 'ready'
+  const range = ready ? valueRange(predictions.data) : { min: 0, max: 1 }
+  const values = ready ? predictions.data.values[timeIndex] : null
 
   let message = 'Loading predictions...'
-  if (predictions.status === 'ready') {
+  if (ready && predictions.source === 'demo') {
+    message = `Showing demo data (${predictions.data.times.length} time steps). No real predictions.json yet.`
+  } else if (ready) {
     message = `Predictions loaded: ${predictions.data.times.length} time steps`
   } else if (predictions.status === 'error') {
-    message = `${predictions.error}. Showing the demo field instead.`
+    message = `${predictions.error}. Showing a placeholder field instead.`
   }
 
   return (
@@ -83,6 +104,17 @@ export default function App() {
           <p>Digital twin dashboard for turbine blade heat prediction</p>
         </div>
         <div className="toolbar">
+          {ready && (
+            <select
+              aria-label="Time step"
+              value={timeIndex}
+              onChange={(e) => setTimeIndex(Number(e.target.value))}
+            >
+              {predictions.data.times.map((t, i) => (
+                <option key={i} value={i}>{`t = ${t} s`}</option>
+              ))}
+            </select>
+          )}
           <button onClick={() => setWireframe((w) => !w)}>
             {wireframe ? 'Solid view' : 'Wireframe'}
           </button>
@@ -90,8 +122,18 @@ export default function App() {
         </div>
       </header>
       <div className="stage">
-        <Blade3D wireframe={wireframe} resetKey={resetKey} />
-        <Legend min={range.min} max={range.max} />
+        <Blade3D
+          wireframe={wireframe}
+          resetKey={resetKey}
+          values={values}
+          min={range.min}
+          max={range.max}
+        />
+        <Legend
+          min={range.min}
+          max={range.max}
+          label={predictions.source === 'demo' ? 'Temperature (demo, K)' : 'Temperature'}
+        />
         <div className={`status status-${predictions.status}`}>{message}</div>
       </div>
     </div>

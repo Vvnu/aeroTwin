@@ -134,3 +134,71 @@ def test_command_line_end_to_end(tmp_path, monkeypatch):
     metrics = json.loads((tmp_path / "outputs" / "compare_tiny.json").read_text())
     assert {"relative_l2_error", "rms_residual", "by_time"} <= metrics.keys()
     assert len(metrics["by_time"]) == 3
+
+
+def test_analyse_finds_the_planted_error(ref):
+    """Put a bump of known size and place into an exact model and check analyse() finds it."""
+    bump = (0.5, 0.5, 0.5, 0.4)
+
+    class Bumped(L.ExactSolutionModel):
+        def forward(self, p):
+            d2 = ((p - torch.tensor(bump, dtype=p.dtype)) ** 2).sum(1, keepdim=True)
+            return super().forward(p) + 0.2 * torch.exp(-d2 / 0.01)
+
+    out = compare.evaluate(Bumped(ALPHA).double(), ref, dtype=D)
+    where = compare.analyse(out, ref)
+    w = where["worst_point"]
+    assert (w["x"], w["y"], w["z"]) == (0.5, 0.5, 0.5) and abs(w["t"] - 0.4) < 0.11
+    assert 0.15 < w["error"] < 0.21
+    assert where["shell_share_of_squared_error"] < 0.01   # the bump sits in the middle of the cube
+    assert 0.5 < where["shell_share_of_nodes"] < 0.9
+
+
+def test_report_contains_numbers_figures_and_target_verdicts(ref, exact_out):
+    summary = compare.summarise(exact_out, ref)
+    where = compare.analyse(exact_out, ref)
+    text = compare.build_report(summary, where, "demo", "outputs/demo.pt", "reference_field.npz", ALPHA,
+                                compare.DEFAULT_TIMES, compare.DEFAULT_SLICES)
+    assert f"{summary['relative_l2_error']:.4f}" in text
+    assert "![Error maps](compare_demo_error.png)" in text
+    assert "target met" in text and "NOT met" not in text
+    assert "> **Note:**" not in text          # no banner unless asked for
+    bad = dict(summary, relative_l2_error=0.2, rms_residual=0.5)
+    assert text.count("target met") == 2 and compare.build_report(
+        bad, where, "demo", "m.pt", "r.npz", ALPHA, compare.DEFAULT_TIMES, compare.DEFAULT_SLICES
+    ).count("NOT met") == 2
+
+
+def test_report_note_banner(ref, exact_out):
+    s, w = compare.summarise(exact_out, ref), compare.analyse(exact_out, ref)
+    text = compare.build_report(s, w, "x", "m.pt", "r.npz", ALPHA, compare.DEFAULT_TIMES,
+                                compare.DEFAULT_SLICES, note="stand-in model")
+    assert "> **Note:** stand-in model" in text
+
+
+def test_command_line_writes_report(tmp_path, monkeypatch):
+    torch.manual_seed(0)
+    path = tmp_path / "tiny.pt"
+    torch.save(TemperatureNet(width=8, depth=2).state_dict(), path)
+    monkeypatch.chdir(tmp_path)
+    report = tmp_path / "docs" / "pinn_vs_fd.md"
+    monkeypatch.setattr(sys, "argv", ["compare", "--model", str(path), "--out-dir", str(tmp_path / "docs"),
+                                      "--report", str(report), "--note", "test note"])
+    compare.main()
+    text = report.read_text(encoding="utf-8")
+    assert "test note" in text and "(compare_tiny_error.png)" in text and "## Where the error is" in text
+
+
+def test_report_hints_follow_the_numbers(ref, exact_out):
+    s = compare.summarise(exact_out, ref)
+    w = compare.analyse(exact_out, ref)
+    args = ("x", "m.pt", "r.npz", ALPHA, compare.DEFAULT_TIMES, compare.DEFAULT_SLICES)
+    edge = compare.build_report(s, dict(w, shell_share_of_squared_error=0.95), *args)
+    mid = compare.build_report(s, dict(w, shell_share_of_squared_error=0.10), *args)
+    assert "Most of the error sits next to the faces" in edge
+    assert "Most of the error sits next to the faces" not in mid
+    s2 = dict(s, by_time=[dict(s["by_time"][0], relative_l2_error=0.01, max_abs_error=0.05),
+                          dict(s["by_time"][-1], relative_l2_error=0.05, max_abs_error=0.03)])
+    grows = compare.build_report(s2, dict(w, peak_last_over_first=0.23), *args)
+    assert "relative error grows with time" in grows and "23%" in grows
+    assert "relative error grows with time" not in compare.build_report(s2, dict(w, peak_last_over_first=1.5), *args)

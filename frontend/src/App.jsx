@@ -132,7 +132,7 @@ export default function App() {
         <Legend
           min={range.min}
           max={range.max}
-          label={predictions.source === 'demo' ? 'Temperature (demo, K)' : 'Temperature'}
+          label={ready && predictions.data.unit ? `Temperature (${predictions.data.unit})` : 'Temperature'}
         />
         <div className={`status status-${predictions.status}`}>{message}</div>
       </div>

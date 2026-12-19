@@ -6,7 +6,7 @@ Run from the repo root:
     python -m ml.train_pinn --steps 40 --n-interior 256        # quick smoke run
 
 The exact solution is used only AFTER training, to audit the error on fresh points.
-Writes outputs/pinn.pt (weights) and outputs/pinn_losses.csv (every loss term per step).
+Writes outputs/<name>.pt (weights, default pinn) and outputs/<name>_losses.csv (every loss term per step).
 """
 import argparse
 import csv
@@ -23,6 +23,21 @@ from ml.physics.heat import exact_solution
 from ml.physics.loss import pde_residual, total_loss
 
 CONFIG = Path(__file__).with_name("config.yaml")
+
+
+def parse_box(text: str) -> tuple[float, ...]:
+    """'x0,x1,y0,y1,z0,z1' -> six floats."""
+    box = tuple(float(v) for v in text.split(","))
+    if len(box) != 6 or any(box[i] >= box[i + 1] for i in (0, 2, 4)):
+        raise ValueError("box must be x0,x1,y0,y1,z0,z1 with x0<x1, y0<y1, z0<z1")
+    return box
+
+
+def in_box(xyzt, box) -> "torch.Tensor":
+    """True for rows whose (x, y, z) lies inside the box (any time)."""
+    x0, x1, y0, y1, z0, z1 = box
+    x, y, z = xyzt[:, 0], xyzt[:, 1], xyzt[:, 2]
+    return (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1) & (z >= z0) & (z <= z1)
 
 
 def audit(model, alpha: float, n: int = 20000, n_res: int = 2000, seed: int = 123) -> tuple[float, float]:
@@ -71,6 +86,9 @@ def main() -> None:
     p.add_argument("--w-pde", type=float, default=1.0)
     p.add_argument("--w-boundary", type=float, default=1.0)
     p.add_argument("--w-initial", type=float, default=1.0)
+    p.add_argument("--hole", type=parse_box, default=None, metavar="x0,x1,y0,y1,z0,z1",
+                   help="remove all interior training points inside this box (for ml.audit)")
+    p.add_argument("--name", default="pinn", help="output file stem (default pinn -> outputs/pinn.pt)")
     p.add_argument("--out", type=Path, default=Path("outputs"))
     args = p.parse_args()
 
@@ -80,6 +98,10 @@ def main() -> None:
     else:
         raw = collocation.generate(args.n_interior, args.n_boundary, args.n_initial, "sobol", args.seed)
     points = collocation.to_torch(raw)
+    if args.hole:
+        keep = ~in_box(points["interior"], args.hole)
+        print(f"hole {args.hole}: removed {int((~keep).sum())} interior points")
+        points["interior"] = points["interior"][keep]
     print(f"seed = {args.seed}; points: " + ", ".join(f"{k} {tuple(v.shape)}" for k, v in points.items()))
 
     weights = {"pde": args.w_pde, "boundary": args.w_boundary, "initial": args.w_initial}
@@ -89,8 +111,8 @@ def main() -> None:
 
     err, rms = audit(model, cfg["alpha"])
     args.out.mkdir(parents=True, exist_ok=True)
-    torch.save(model.state_dict(), args.out / "pinn.pt")
-    with open(args.out / "pinn_losses.csv", "w", newline="") as f:
+    torch.save(model.state_dict(), args.out / f"{args.name}.pt")
+    with open(args.out / f"{args.name}_losses.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(history[0]))
         w.writeheader()
         w.writerows(history)

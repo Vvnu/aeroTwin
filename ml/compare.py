@@ -1,4 +1,4 @@
-"""Compare a saved model with a finite difference (FD) field (Week 2, Day 3).
+"""Compare a saved model with a finite difference (FD) field.
 
 For 3 horizontal slices (z = const) and 3 times it plots
 

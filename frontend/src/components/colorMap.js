@@ -31,18 +31,24 @@ export function valueToColor(value, min = 0, max = 1, target = new THREE.Color()
  * Write one colour per vertex into the geometry's "color" attribute.
  * values must have one number per vertex.
  */
+// Write one colour per vertex. values must have one number per vertex.
 export function applyVertexColors(geometry, values, min = 0, max = 1) {
   const count = geometry.attributes.position.count
-  const colors = new Float32Array(count * 3)
+  if (values.length !== count) {
+    throw new Error(`Expected ${count} values, got ${values.length}`)
+  }
+  // Reuse the colour attribute when it exists, so it updates in place
+  let attr = geometry.getAttribute('color')
+  if (!attr || attr.count !== count) {
+    attr = new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3)
+    geometry.setAttribute('color', attr)
+  }
   const c = new THREE.Color()
-
   for (let i = 0; i < count; i++) {
     valueToColor(values[i], min, max, c)
-    colors[3 * i] = c.r
-    colors[3 * i + 1] = c.g
-    colors[3 * i + 2] = c.b
+    attr.setXYZ(i, c.r, c.g, c.b)
   }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  attr.needsUpdate = true
 }
 
 /**

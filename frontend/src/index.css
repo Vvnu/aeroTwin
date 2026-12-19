@@ -32,3 +32,7 @@ body { margin: 0; background: #0b1220; color: #e6edf7; }
 }
 .status-error { border-color: #b4532a; color: #ffb48a; }
 .status-ready { border-color: #2f7d4f; color: #9be3b4; }
+.toolbar select {
+  background: #16223c; color: #e6edf7; border: 1px solid #2c3d60;
+  padding: 8px 10px; border-radius: 6px; font: inherit; cursor: pointer;
+}

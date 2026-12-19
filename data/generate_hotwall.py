@@ -1,4 +1,4 @@
-"""Hot-wall reference solution (Week 2, Day 2).
+"""Hot-wall reference solution.
 
 A harder test than the smooth sin-sin-sin mode: the cube starts cold (T = 0) and one
 face, x = 1, is held hot (T = 1) while the other five faces stay at T = 0. Heat flows in

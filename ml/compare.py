@@ -19,11 +19,16 @@ Run from the repo root:
 --model is a state_dict saved from ml.models.network.TemperatureNet; width and depth are read
 from the weights, so no extra arguments are needed.
 Figures go to docs/ as compare_<model name>_error.png and compare_<model name>_residual.png.
+
+Add --report docs/pinn_vs_fd.md to also write the written report (numbers, figures and a short
+reading of where the error sits). --note "text" adds a banner line, for example to say that the
+model is a stand-in. Re-run without --note once the real model is available.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 import matplotlib
@@ -196,6 +201,100 @@ def plot_all(out: dict, ref: dict, name: str, out_dir: Path, slices=DEFAULT_SLIC
     return err_path, res_path
 
 
+# ------------------------------------------------------------------ where is the error?
+SHELL_WIDTH = 0.1  # "near a face" means closer than this to one of the six faces
+TARGETS = {"relative_l2_error": 0.05, "rms_residual": 0.02}  # Week 2 targets (docs/week2_plan.md)
+
+
+def analyse(out: dict, ref: dict) -> dict:
+    """Where the error sits: worst point, near-face share, worst time, and interior-only error."""
+    err, u = out["error"], ref["u"]
+    it, ix, iy, iz = np.unravel_index(np.argmax(np.abs(err)), err.shape)
+    X, Y, Z = np.meshgrid(ref["x"], ref["y"], ref["z"], indexing="ij")
+    dist = np.minimum.reduce([X, 1 - X, Y, 1 - Y, Z, 1 - Z])
+    shell = dist <= SHELL_WIDTH + 1e-9
+    sq = err**2
+    per_time = [rel_l2(err[i], u[i]) if np.linalg.norm(u[i]) > 0 else float("nan") for i in range(len(ref["t"]))]
+    inner = ~shell
+    return {
+        "worst_point": {"x": float(ref["x"][ix]), "y": float(ref["y"][iy]), "z": float(ref["z"][iz]),
+                        "t": float(ref["t"][it]), "error": float(err[it, ix, iy, iz])},
+        "shell_share_of_squared_error": float(sq[:, shell].sum() / sq.sum()),
+        "shell_share_of_nodes": float(shell.mean()),
+        "worst_time": float(ref["t"][int(np.nanargmax(per_time))]),
+        "worst_time_rel_l2": float(np.nanmax(per_time)),
+        "peak_last_over_first": float(u[-1].max() / u[0].max()) if u[0].max() > 0 else float("nan"),
+        "interior_relative_l2_error": rel_l2(err[:, inner], u[:, inner]),
+        "interior_rms_residual": float(np.sqrt((out["residual"][:, inner] ** 2).mean())),
+    }
+
+
+def build_report(summary: dict, where: dict, name: str, model_path: str, ref_path: str, alpha: float,
+                 times, slices, note: str | None = None, fig_dir: str = ".") -> str:
+    """Markdown report written from the numbers, so the text cannot drift from the results."""
+    ok = lambda v, key: "met" if v < TARGETS[key] else "NOT met"
+    prefix = "" if fig_dir in (".", "") else f"{fig_dir}/"
+    l2, rms = summary["relative_l2_error"], summary["rms_residual"]
+    w = where["worst_point"]
+    lines = ["# PINN against the finite difference field", ""]
+    if note:
+        lines += [f"> **Note:** {note}", ""]
+    lines += [
+        f"Model: `{model_path}`. Reference: `{ref_path}` (finite difference solution, alpha = {alpha}). "
+        "Produced by `ml/compare.py`; every number below comes from that script.", "",
+        "## Result", "", markdown_table(summary), "",
+        "Week 2 targets (from `docs/week2_plan.md`): relative L2 error below 5% and RMS residual below 0.02.",
+        f"- Relative L2 error {l2:.4f}: target {ok(l2, 'relative_l2_error')}.",
+        f"- RMS residual {rms:.4f}: target {ok(rms, 'rms_residual')}.",
+        "- This is **one run of one seed**. The targets are defined as a mean over 3 seeds, so this does not "
+        "settle them; `docs/pinn_results.md` holds the 3-seed table.", "",
+        "The error here is measured on every node of the FD grid, including the cold faces where the true "
+        "temperature is 0, so it is not the same point set as the 20,000 random points used in "
+        "`docs/pinn_deepxde.md` and `ml/evaluate.py`. Compare the models with each other using this "
+        "script, not these numbers with those.", "",
+        "## Figures", "",
+        f"![Error maps]({prefix}compare_{name}_error.png)", "",
+        f"*Error = model minus FD field, for z = {', '.join(f'{z:g}' for z in slices)} (columns) and "
+        f"t = {', '.join(f'{t:g}' for t in times)} (rows). Red means the model is too hot, blue too cold. "
+        "One colour scale is shared by all nine panels.*", "",
+        f"![Residual maps]({prefix}compare_{name}_residual.png)", "",
+        "*Residual = |dT/dt - alpha * Laplacian(T)| of the model, same slices and times. "
+        "Zero means the model obeys the heat equation at that point, whether or not its temperature is right.*", "",
+        "## Where the error is", "",
+        f"- Largest single error: {w['error']:+.4f} at x = {w['x']:.2f}, y = {w['y']:.2f}, z = {w['z']:.2f}, "
+        f"t = {w['t']:.2f}.",
+        f"- The outer shell (closer than {SHELL_WIDTH:g} to a face) holds {where['shell_share_of_nodes']:.0%} of the nodes "
+        f"and {where['shell_share_of_squared_error']:.0%} of the squared error.",
+        f"- Away from the faces the relative L2 error is {where['interior_relative_l2_error']:.4f} and the RMS "
+        f"residual {where['interior_rms_residual']:.4f}.",
+        f"- The relative error is largest at t = {where['worst_time']:.2f} ({where['worst_time_rel_l2']:.4f}).",
+    ]
+    by_t = summary["by_time"]
+    if where["shell_share_of_squared_error"] > 0.7:
+        lines.append("- Most of the error sits next to the faces. The faces are enforced only through the boundary "
+                     "loss (a soft penalty), so more boundary points or a larger boundary weight is the first "
+                     "thing to try. This is a suggestion from the pattern, not something these runs tested.")
+    if (len(by_t) > 1 and by_t[-1]["relative_l2_error"] > by_t[0]["relative_l2_error"]
+            and by_t[-1]["max_abs_error"] < by_t[0]["max_abs_error"] and where["peak_last_over_first"] < 1):
+        lines.append(f"- The relative error grows with time while the largest absolute error shrinks. The temperature "
+                     f"decays (its peak at the last time is {where['peak_last_over_first']:.0%} of the peak at the start), "
+                     "so the same absolute error is a bigger fraction of a smaller signal.")
+    lines += [""]
+    lines += [
+        "## What this does and does not show", "",
+        "- A small error means the temperatures match the FD field. A small residual means the model obeys the "
+        "heat equation. They can disagree, so both are reported. A model can have a small residual and a wrong "
+        "answer if the boundary or initial conditions are poorly enforced, and the reverse is also possible.",
+        "- The FD field is a reference, not the exact truth. On this grid it differs from the exact solution by "
+        "about 1e-3 at most (`data/sensor_metadata.json`), far below the errors above.",
+        "- The model is for a unit cube, not the turbine blade, so the heatmap on the blade is a stand-in "
+        "for a real blade result.", "",
+        "## Reproduce", "",
+        "```", f"python -m ml.compare --model {model_path} --report docs/pinn_vs_fd.md", "```", "",
+    ]
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ command line
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -205,6 +304,8 @@ def main() -> None:
     p.add_argument("--times", type=float, nargs=3, default=DEFAULT_TIMES, help="three times")
     p.add_argument("--out-dir", default=str(ROOT / "docs"))
     p.add_argument("--name", default=None, help="label used in titles and file names (default: model file name)")
+    p.add_argument("--report", default=None, help="also write the markdown report to this path")
+    p.add_argument("--note", default=None, help="banner line for the report, e.g. to flag a stand-in model")
     a = p.parse_args()
 
     name = a.name or Path(a.model).stem
@@ -221,6 +322,15 @@ def main() -> None:
     metrics.parent.mkdir(exist_ok=True)
     metrics.write_text(json.dumps(summary, indent=2))
     print(f"numbers: {metrics}")
+
+    if a.report:
+        where = analyse(out, ref)
+        fig_dir = Path(os.path.relpath(Path(a.out_dir).resolve(), Path(a.report).resolve().parent)).as_posix()
+        text = build_report(summary, where, name, a.model, Path(a.reference).name, ref["alpha"],
+                            a.times, a.slices, a.note, fig_dir=fig_dir)
+        Path(a.report).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.report).write_text(text, encoding="utf-8")
+        print(f"report:  {a.report}")
 
 
 if __name__ == "__main__":

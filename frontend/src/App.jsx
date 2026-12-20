@@ -7,13 +7,13 @@ const VERTEX_COUNT = 1968 // 41 rings x 48 points, same as mesh_vertices.json
 // Returns a message if the file has the wrong shape, otherwise null
 function checkPredictions(data) {
   if (!data || !Array.isArray(data.times) || !Array.isArray(data.values)) {
-    return 'predictions file needs "times" and "values" lists'
+    return 'predictions.json needs "times" and "values" lists'
   }
   if (data.values.length !== data.times.length) {
-    return 'predictions file: "values" needs one row per time'
+    return 'predictions.json: "values" needs one row per time'
   }
   if (data.values.some((row) => !Array.isArray(row) || row.length !== VERTEX_COUNT)) {
-    return `predictions file: each row needs ${VERTEX_COUNT} numbers, one per blade vertex`
+    return `predictions.json: each row needs ${VERTEX_COUNT} numbers, one per blade vertex`
   }
   return null
 }
@@ -33,49 +33,32 @@ function valueRange(data) {
   return { min, max }
 }
 
-async function fetchPredictions(url, signal) {
-  const res = await fetch(url, { signal })
-  if (!res.ok) throw new Error(`${url} not found (HTTP ${res.status})`)
-  let data
-  try {
-    data = await res.json()
-  } catch {
-    throw new Error(`${url} is missing or is not valid JSON`)
-  }
-  const problem = checkPredictions(data)
-  if (problem) throw new Error(problem)
-  return data
-}
-
 export default function App() {
   const [wireframe, setWireframe] = useState(false)
   const [resetKey, setResetKey] = useState(0)
   const [timeIndex, setTimeIndex] = useState(0)
-  const [predictions, setPredictions] = useState({
-    status: 'loading',
-    data: null,
-    source: '',
-    error: '',
-  })
+  const [predictions, setPredictions] = useState({ status: 'loading', data: null, error: '' })
 
-  // Load predictions.json, or the demo file if the real one is not there yet
+  // Load the real predictions once, with loading and error states
   useEffect(() => {
     const controller = new AbortController()
-    const { signal } = controller
 
     async function load() {
       try {
-        const data = await fetchPredictions('/predictions.json', signal)
-        setPredictions({ status: 'ready', data, source: 'real', error: '' })
+        const res = await fetch('/predictions.json', { signal: controller.signal })
+        if (!res.ok) throw new Error(`predictions.json not found (HTTP ${res.status})`)
+        let data
+        try {
+          data = await res.json()
+        } catch {
+          throw new Error('predictions.json is missing or is not valid JSON')
+        }
+        const problem = checkPredictions(data)
+        if (problem) throw new Error(problem)
+        setPredictions({ status: 'ready', data, error: '' })
       } catch (err) {
         if (err.name === 'AbortError') return
-        try {
-          const demo = await fetchPredictions('/predictions_demo.json', signal)
-          setPredictions({ status: 'ready', data: demo, source: 'demo', error: '' })
-        } catch (demoErr) {
-          if (demoErr.name === 'AbortError') return
-          setPredictions({ status: 'error', data: null, source: '', error: err.message })
-        }
+        setPredictions({ status: 'error', data: null, error: err.message })
       }
     }
 
@@ -88,12 +71,10 @@ export default function App() {
   const values = ready ? predictions.data.values[timeIndex] : null
 
   let message = 'Loading predictions...'
-  if (ready && predictions.source === 'demo') {
-    message = `Showing demo data (${predictions.data.times.length} time steps). No real predictions.json yet.`
-  } else if (ready) {
-    message = `Predictions loaded: ${predictions.data.times.length} time steps`
+  if (ready) {
+    message = `Real predictions loaded: ${predictions.data.times.length} time steps`
   } else if (predictions.status === 'error') {
-    message = `${predictions.error}. Showing a placeholder field instead.`
+    message = `${predictions.error}. The colours shown are a placeholder, not real predictions.`
   }
 
   return (
@@ -111,7 +92,7 @@ export default function App() {
               onChange={(e) => setTimeIndex(Number(e.target.value))}
             >
               {predictions.data.times.map((t, i) => (
-                <option key={i} value={i}>{`t = ${t} s`}</option>
+                <option key={i} value={i}>{`t = ${Number(Number(t).toFixed(3))}`}</option>
               ))}
             </select>
           )}

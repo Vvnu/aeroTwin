@@ -1,50 +1,51 @@
 # PINN against the finite difference field
 
-> **Note:** This report was generated from a stand-in PINN (outputs/pinn_standin.pt), trained by Soujanya with V's ml/physics/loss.py on the Sobol points from ml/collocation.py (64 x 4 network, Adam 1e-3, 3000 steps, seed 42), because V's ml/train_pinn.py and pinn.pt were not available on 18 Dec. To replace it with V's model, run the command under Reproduce with --model outputs/pinn.pt and without --note.
+> **Note:** Model made by running `python -m ml.train_pinn` (V's script, default settings, seed 42) on a clean clone, CPU, 231 s. The earlier version of this report used a stand-in model trained before that script was pushed.
 
-Model: `outputs/pinn_standin.pt`. Reference: `reference_field.npz` (finite difference solution, alpha = 0.05). Produced by `ml/compare.py`; every number below comes from that script.
+Model: `outputs/pinn.pt`. Reference: `reference_field.npz` (finite difference solution, alpha = 0.05). Produced by `ml/compare.py`; every number below comes from that script.
 
 ## Result
 
 | Metric | Value |
 |---|---|
-| Relative L2 error (all FD nodes, all times) | 0.0369 |
-| Mean absolute error | 0.0049 |
-| Max absolute error | 0.0501 |
-| RMS heat equation residual | 0.0170 |
-| Max absolute residual | 0.2493 |
+| Relative L2 error (all FD nodes, all times) | 0.0531 |
+| Mean absolute error | 0.0072 |
+| Max absolute error | 0.0624 |
+| RMS heat equation residual | 0.0239 |
+| Max absolute residual | 0.2500 |
 | Size of dT/dt for scale (RMS, from the FD field) | 0.2782 |
 
 | Time | Relative L2 error | Max abs error | RMS residual |
 |---|---|---|---|
-| 0.10 | 0.0269 | 0.0481 | 0.0257 |
-| 0.50 | 0.0461 | 0.0359 | 0.0103 |
-| 1.00 | 0.0687 | 0.0334 | 0.0087 |
+| 0.10 | 0.0388 | 0.0608 | 0.0354 |
+| 0.50 | 0.0647 | 0.0486 | 0.0138 |
+| 1.00 | 0.1111 | 0.0479 | 0.0149 |
 
 Week 2 targets (from `docs/week2_plan.md`): relative L2 error below 5% and RMS residual below 0.02.
-- Relative L2 error 0.0369: target met.
-- RMS residual 0.0170: target met.
-- This is **one run of one seed**. The targets are defined as a mean over 3 seeds, so this does not settle them; `docs/pinn_results.md` holds the 3-seed table.
+- Relative L2 error 0.0531 on the FD nodes: target NOT met.
+- RMS residual 0.0239 on the FD nodes: target NOT met.
+- Same model on 20,000 random fresh points (the audit in `ml/train_pinn.py`): relative L2 error 0.0426 (meets the target), RMS residual 0.0195 (meets the target). The Week 2 targets were written for that point set.
+- This is **one run of one seed**. The targets are defined as a mean over 3 seeds, so this does not settle them (see `docs/week2_plan.md`).
 
-The error here is measured on every node of the FD grid, including the cold faces where the true temperature is 0, so it is not the same point set as the 20,000 random points used in `docs/pinn_deepxde.md` and `ml/evaluate.py`. Compare the models with each other using this script, not these numbers with those.
+The error here is measured on every node of the FD grid, including the cold faces where the true temperature is 0, so it is stricter than the 20,000 random points used in `ml/train_pinn.py`, `docs/pinn_deepxde.md` and `ml/evaluate.py`. Compare models with each other using one script, not these numbers with those.
 
 ## Figures
 
-![Error maps](compare_pinn_standin_error.png)
+![Error maps](compare_pinn_error.png)
 
 *Error = model minus FD field, for z = 0.25, 0.5, 0.75 (columns) and t = 0.1, 0.5, 1 (rows). Red means the model is too hot, blue too cold. One colour scale is shared by all nine panels.*
 
-![Residual maps](compare_pinn_standin_residual.png)
+![Residual maps](compare_pinn_residual.png)
 
 *Residual = |dT/dt - alpha * Laplacian(T)| of the model, same slices and times. Zero means the model obeys the heat equation at that point, whether or not its temperature is right.*
 
 ## Where the error is
 
-- Largest single error: -0.0501 at x = 1.00, y = 0.60, z = 1.00, t = 0.00.
-- The outer shell (closer than 0.1 to a face) holds 64% of the nodes and 91% of the squared error.
-- Away from the faces the relative L2 error is 0.0113 and the RMS residual 0.0114.
-- The relative error is largest at t = 1.00 (0.0687).
-- Most of the error sits next to the faces. The faces are enforced only through the boundary loss (a soft penalty), so more boundary points or a larger boundary weight is the first thing to try. This is a suggestion from the pattern, not something these runs tested.
+- Largest single error: -0.0624 at x = 0.40, y = 1.00, z = 1.00, t = 0.00.
+- The outer shell (closer than 0.1 to a face) holds 64% of the nodes and 89% of the squared error.
+- Away from the faces the relative L2 error is 0.0179 and the RMS residual 0.0176.
+- The relative error is largest at t = 1.00 (0.1111).
+- Most of the error sits next to the faces. The faces are enforced only through the boundary loss (a soft penalty). V's seed study (`docs/pinn_results.md`) found that training twice as long brought the face error under its limit while a larger boundary weight did not help, so under-training is the likely cause.
 - The relative error grows with time while the largest absolute error shrinks. The temperature decays (its peak at the last time is 23% of the peak at the start), so the same absolute error is a bigger fraction of a smaller signal.
 
 ## What this does and does not show
@@ -56,5 +57,5 @@ The error here is measured on every node of the FD grid, including the cold face
 ## Reproduce
 
 ```
-python -m ml.compare --model outputs/pinn_standin.pt --report docs/pinn_vs_fd.md
+python -m ml.compare --model outputs/pinn.pt --report docs/pinn_vs_fd.md
 ```

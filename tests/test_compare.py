@@ -202,13 +202,3 @@ def test_report_hints_follow_the_numbers(ref, exact_out):
     grows = compare.build_report(s2, dict(w, peak_last_over_first=0.23), *args)
     assert "relative error grows with time" in grows and "23%" in grows
     assert "relative error grows with time" not in compare.build_report(s2, dict(w, peak_last_over_first=1.5), *args)
-
-
-def test_report_shows_the_random_point_audit_next_to_the_fd_node_numbers(ref, exact_out):
-    s, w = compare.summarise(exact_out, ref), compare.analyse(exact_out, ref)
-    args = ("x", "m.pt", "r.npz", ALPHA, compare.DEFAULT_TIMES, compare.DEFAULT_SLICES)
-    good = compare.build_report(s, w, *args, audit=(0.0426, 0.0195))
-    assert "0.0426 (meets the target)" in good and "0.0195 (meets the target)" in good
-    bad = compare.build_report(s, w, *args, audit=(0.09, 0.03))
-    assert "0.0900 (misses the target)" in bad and "0.0300 (misses the target)" in bad
-    assert "random fresh points" not in compare.build_report(s, w, *args)

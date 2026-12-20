@@ -230,7 +230,7 @@ def analyse(out: dict, ref: dict) -> dict:
 
 
 def build_report(summary: dict, where: dict, name: str, model_path: str, ref_path: str, alpha: float,
-                 times, slices, note: str | None = None, fig_dir: str = ".", audit: tuple | None = None) -> str:
+                 times, slices, note: str | None = None, fig_dir: str = ".") -> str:
     """Markdown report written from the numbers, so the text cannot drift from the results."""
     ok = lambda v, key: "met" if v < TARGETS[key] else "NOT met"
     prefix = "" if fig_dir in (".", "") else f"{fig_dir}/"
@@ -244,22 +244,14 @@ def build_report(summary: dict, where: dict, name: str, model_path: str, ref_pat
         "Produced by `ml/compare.py`; every number below comes from that script.", "",
         "## Result", "", markdown_table(summary), "",
         "Week 2 targets (from `docs/week2_plan.md`): relative L2 error below 5% and RMS residual below 0.02.",
-        f"- Relative L2 error {l2:.4f} on the FD nodes: target {ok(l2, 'relative_l2_error')}.",
-        f"- RMS residual {rms:.4f} on the FD nodes: target {ok(rms, 'rms_residual')}.",
-    ]
-    if audit is not None:
-        l2a, resa = audit
-        verdict = lambda v, key: "meets" if v < TARGETS[key] else "misses"
-        lines += [f"- Same model on 20,000 random fresh points (the audit in `ml/train_pinn.py`): relative L2 error "
-                  f"{l2a:.4f} ({verdict(l2a, 'relative_l2_error')} the target), RMS residual {resa:.4f} "
-                  f"({verdict(resa, 'rms_residual')} the target). The Week 2 targets were written for that point set."]
-    lines += [
+        f"- Relative L2 error {l2:.4f}: target {ok(l2, 'relative_l2_error')}.",
+        f"- RMS residual {rms:.4f}: target {ok(rms, 'rms_residual')}.",
         "- This is **one run of one seed**. The targets are defined as a mean over 3 seeds, so this does not "
-        "settle them (see `docs/week2_plan.md`).", "",
+        "settle them; `docs/pinn_results.md` holds the 3-seed table.", "",
         "The error here is measured on every node of the FD grid, including the cold faces where the true "
-        "temperature is 0, so it is stricter than the 20,000 random points used in `ml/train_pinn.py`, "
-        "`docs/pinn_deepxde.md` and `ml/evaluate.py`. Compare models with each other using one script, "
-        "not these numbers with those.", "",
+        "temperature is 0, so it is not the same point set as the 20,000 random points used in "
+        "`docs/pinn_deepxde.md` and `ml/evaluate.py`. Compare the models with each other using this "
+        "script, not these numbers with those.", "",
         "## Figures", "",
         f"![Error maps]({prefix}compare_{name}_error.png)", "",
         f"*Error = model minus FD field, for z = {', '.join(f'{z:g}' for z in slices)} (columns) and "
@@ -280,9 +272,8 @@ def build_report(summary: dict, where: dict, name: str, model_path: str, ref_pat
     by_t = summary["by_time"]
     if where["shell_share_of_squared_error"] > 0.7:
         lines.append("- Most of the error sits next to the faces. The faces are enforced only through the boundary "
-                     "loss (a soft penalty). V's seed study (`docs/pinn_results.md`) found that training twice as "
-                     "long brought the face error under its limit while a larger boundary weight did not help, "
-                     "so under-training is the likely cause.")
+                     "loss (a soft penalty), so more boundary points or a larger boundary weight is the first "
+                     "thing to try. This is a suggestion from the pattern, not something these runs tested.")
     if (len(by_t) > 1 and by_t[-1]["relative_l2_error"] > by_t[0]["relative_l2_error"]
             and by_t[-1]["max_abs_error"] < by_t[0]["max_abs_error"] and where["peak_last_over_first"] < 1):
         lines.append(f"- The relative error grows with time while the largest absolute error shrinks. The temperature "
@@ -334,17 +325,9 @@ def main() -> None:
 
     if a.report:
         where = analyse(out, ref)
-        audit = None
-        if Path(a.reference).name == "reference_field.npz":   # the audit uses the exact sin-sin-sin solution
-            try:
-                from ml.train_pinn import audit as pinn_audit
-
-                audit = pinn_audit(model, ref["alpha"])
-            except ImportError:
-                pass
         fig_dir = Path(os.path.relpath(Path(a.out_dir).resolve(), Path(a.report).resolve().parent)).as_posix()
         text = build_report(summary, where, name, a.model, Path(a.reference).name, ref["alpha"],
-                            a.times, a.slices, a.note, fig_dir=fig_dir, audit=audit)
+                            a.times, a.slices, a.note, fig_dir=fig_dir)
         Path(a.report).parent.mkdir(parents=True, exist_ok=True)
         Path(a.report).write_text(text, encoding="utf-8")
         print(f"report:  {a.report}")

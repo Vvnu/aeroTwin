@@ -2,6 +2,7 @@
 
 It does not check accuracy (40 steps cannot reach it). The real accuracy check is the 3000-step run.
 """
+import importlib.util
 import os
 import subprocess
 import sys
@@ -9,7 +10,10 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("deepxde")
+# Do NOT use pytest.importorskip("deepxde") here. Importing DeepXDE inside the pytest process makes its
+# PyTorch backend switch torch's default device to CUDA or Apple MPS, which then breaks every test that
+# runs after this file (CPU/GPU tensor mix-ups). find_spec only checks that the package is installed.
+pytestmark = pytest.mark.skipif(importlib.util.find_spec("deepxde") is None, reason="deepxde not installed")
 ROOT = Path(__file__).resolve().parents[1]
 
 

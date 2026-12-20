@@ -39,9 +39,7 @@ a `times` list and one row of `values` per time, with one number per blade verte
 in the same order as `public/mesh_vertices.json`. The colour bar shows the minimum
 and maximum, and the dropdown picks the time.
 
-Until the real file is added, the viewer falls back to `public/predictions_demo.json`
-(3 demo times) and says so on the page. If neither file loads, it shows a message
-instead of a heatmap.
+If the file is missing or has the wrong shape, the page shows a message instead of a heatmap.
 
 ## Mesh export
 `node scripts/exportMesh.mjs` writes `public/mesh_vertices.json`: 1968 blade

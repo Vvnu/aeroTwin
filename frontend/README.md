@@ -24,12 +24,7 @@ Open the local link printed in the terminal (usually http://localhost:5173).
 - **Time dropdown**: choose which time step is drawn on the blade
 
 ## Project files
-- `src/App.jsx`: page layout and viewer buttons
-- `src/components/Blade3D.jsx`: three.js scene, lights and mouse controls
-- `src/components/bladeGeometry.js`: blade shape built from code (airfoil, taper, twist, sweep)
-- `src/components/colorMap.js`: turns a value into a colour and paints the blade vertices
-- `src/components/Legend.jsx`: colour bar with min and max labels
-- `scripts/makeDemoPredictions.mjs`: makes `public/predictions_demo.json` (3 demo times)
+The time slider has one position for each time in the file: 11 positions, shown as 0 to 10 seconds, because the file's scaled time (0 to 1) is mapped onto a 10 second window. Moving it sets an index, and `App.jsx` passes that row of values to `Blade3D`, which updates the colour attribute of the existing mesh in place instead of rebuilding it. The legend uses the file's minimum and maximum for every time, so a colour means the same thing at every time step.
 
 ## Screenshot
 ![AeroTwin blade viewer](viewer.png)

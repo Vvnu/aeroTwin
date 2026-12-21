@@ -36,3 +36,13 @@ body { margin: 0; background: #0b1220; color: #e6edf7; }
   background: #16223c; color: #e6edf7; border: 1px solid #2c3d60;
   padding: 8px 10px; border-radius: 6px; font: inherit; cursor: pointer;
 }
+.timebar {
+  position: absolute; right: 24px; bottom: 24px; width: 320px;
+  background: rgba(11, 18, 32, 0.85); border: 1px solid #2c3d60;
+  border-radius: 8px; padding: 10px 14px;
+}
+.timebar-label, .timebar-ends {
+  display: flex; justify-content: space-between; font-size: 0.8rem; color: #8fa3c4;
+}
+.timebar-label span:last-child { color: #e6edf7; font-weight: 600; }
+.timebar input[type="range"] { width: 100%; margin: 8px 0 4px; accent-color: #6fa8ff; }

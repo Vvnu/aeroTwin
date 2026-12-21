@@ -3,6 +3,7 @@ import Blade3D from './components/Blade3D'
 import Legend from './components/Legend'
 
 const VERTEX_COUNT = 1968 // 41 rings x 48 points, same as mesh_vertices.json
+const WINDOW_SECONDS = 10 // the file's scaled time (0 to 1) is shown as a 10 second window
 
 // Returns a message if the file has the wrong shape, otherwise null
 function checkPredictions(data) {
@@ -67,12 +68,17 @@ export default function App() {
   }, [])
 
   const ready = predictions.status === 'ready'
+  const times = ready ? predictions.data.times : []
   const range = ready ? valueRange(predictions.data) : { min: 0, max: 1 }
   const values = ready ? predictions.data.values[timeIndex] : null
 
+  // Show the file's scaled time as seconds inside the 10 second window
+  const lastTime = ready ? times[times.length - 1] : 0
+  const seconds = ready && lastTime > 0 ? (times[timeIndex] / lastTime) * WINDOW_SECONDS : 0
+
   let message = 'Loading predictions...'
   if (ready) {
-    message = `Real predictions loaded: ${predictions.data.times.length} time steps`
+    message = `Real predictions loaded: ${times.length} time steps`
   } else if (predictions.status === 'error') {
     message = `${predictions.error}. The colours shown are a placeholder, not real predictions.`
   }
@@ -85,17 +91,6 @@ export default function App() {
           <p>Digital twin dashboard for turbine blade heat prediction</p>
         </div>
         <div className="toolbar">
-          {ready && (
-            <select
-              aria-label="Time step"
-              value={timeIndex}
-              onChange={(e) => setTimeIndex(Number(e.target.value))}
-            >
-              {predictions.data.times.map((t, i) => (
-                <option key={i} value={i}>{`t = ${Number(Number(t).toFixed(3))}`}</option>
-              ))}
-            </select>
-          )}
           <button onClick={() => setWireframe((w) => !w)}>
             {wireframe ? 'Solid view' : 'Wireframe'}
           </button>
@@ -115,6 +110,27 @@ export default function App() {
           max={range.max}
           label={ready && predictions.data.unit ? `Temperature (${predictions.data.unit})` : 'Temperature'}
         />
+        {ready && (
+          <div className="timebar">
+            <div className="timebar-label">
+              <span>Time</span>
+              <span>{seconds.toFixed(1)} s</span>
+            </div>
+            <input
+              type="range"
+              aria-label="Time"
+              min={0}
+              max={times.length - 1}
+              step={1}
+              value={timeIndex}
+              onChange={(e) => setTimeIndex(Number(e.target.value))}
+            />
+            <div className="timebar-ends">
+              <span>0 s</span>
+              <span>{WINDOW_SECONDS} s</span>
+            </div>
+          </div>
+        )}
         <div className={`status status-${predictions.status}`}>{message}</div>
       </div>
     </div>

@@ -22,7 +22,8 @@ generated placeholder shape, and the model is solved on a unit cube (see Known l
 | 3-seed results                                         | Done                   |
 | PINN against finite difference report                  | Done, uses a stand-in model |
 | Temperature heatmap on the blade                       | Done (real predictions) |
-| Time slider, inverse problem (find unknown parameter)  | Week 3                 |
+| Time slider                                            | Done (21 Dec)          |
+| Inverse problem (find alpha from sensors)              | First version (26 Dec) |
 | GPU optimisation, comparison charts                    | Week 4                 |
 | FastAPI backend, SQLite, deployment                    | Planned                |
 
@@ -90,6 +91,13 @@ Write the predictions the dashboard shows (`frontend/public/predictions.json`):
 python -m ml.export_predictions
 ```
 
+Inverse problem: recover alpha from the sensor file (the true alpha is only used to score the result;
+writes `outputs/inverse_result.json`):
+
+```bash
+python -m ml.inverse --alpha0 0.02 --steps 8000 --n-interior 4096
+```
+
 Compare a model with the finite difference field (figures go to `docs/`):
 
 ```bash
@@ -122,8 +130,9 @@ pulled from `main`), otherwise the page shows an error message.
 
 Troubleshooting:
 
-- Windows, `OMP: Error #15 ... libiomp5md.dll`: two copies of the OpenMP library are loaded (conda
-  and PyTorch). In PowerShell run `$env:KMP_DUPLICATE_LIB_OK="TRUE"` and repeat the command. Check that
+- Windows, `OMP: Error #15 ... libiomp5md.dll` or `Fatal Python error: Aborted`: two copies of the OpenMP
+  library are loaded (conda and PyTorch). `ml/__init__.py` and `tests/conftest.py` now set the workaround
+  automatically. If it still happens, in PowerShell run `$env:KMP_DUPLICATE_LIB_OK="TRUE"` and repeat the command. Check that
   `ml.export_predictions` still prints a relative error near 0.015.
 - Mac or GPU machine, many tests failing with device errors: update `tests/test_pinn_deepxde.py` (fixed
   on 20 Dec). It used `pytest.importorskip("deepxde")`, and importing DeepXDE switches PyTorch's default
@@ -137,6 +146,7 @@ Troubleshooting:
 - `ml/train_pinn.py` PINN training with the physics loss; `ml/audit.py` physics audit; `ml/seed_study.py` seeds
 - `ml/export_predictions.py` writes `frontend/public/predictions.json` for the dashboard
 - `ml/compare.py` model against the finite difference field
+- `ml/inverse.py` inverse problem: trains the network and alpha together from sensor readings
 - `ml/pinn_deepxde.py` DeepXDE version of the PINN (cross-check)
 - `ml/train.py`, `ml/evaluate.py`, `ml/experiments.py` Week 1 baseline, evaluation, size comparison
 - `data/` synthetic sensor data and the finite difference reference fields
@@ -158,7 +168,8 @@ the blade vertices from `mesh_vertices.json`) -> `predictions.json` -> the dashb
   solution never goes below 0). The cold faces check passes at 6000 steps but failed at 3000 steps.
 - The audit judges against one smooth exact solution; it says nothing about sharp or moving heat sources.
 - `docs/pinn_vs_fd.md` was made with a stand-in model; rerun it with `outputs/pinn.pt` to replace it.
-- Sensor data is synthetic. The inverse problem (Week 3) is not started.
+- Sensor data is synthetic. The inverse problem is a first version: one seed, one noise level, alpha recovered
+  about 5% too low (`docs/inverse_results.md`); noise and sensor-count studies are not done yet.
 
 ## Progress log
 
@@ -234,3 +245,7 @@ the blade vertices from `mesh_vertices.json`) -> `predictions.json` -> the dashb
 
 - V: ran everything from a clean clone of `main`; found why `pytest` failed on Praveen's Mac (27 failures): `tests/test_pinn_deepxde.py` imported DeepXDE inside the test process, which switches PyTorch's default device to Apple MPS or CUDA for the tests after it. Replaced `importorskip` with `importlib.util.find_spec`; wrote the Week 2 viva answers and the mid review checklist
 - Praveen: removed the demo fallback, the viewer shows scaled time, viva answers (`docs/viva_praveen.md`) and a clean-clone check
+
+### 26 Dec 2026 (Week 3)
+
+- V: first inverse solver `ml/inverse.py` (alpha is trained together with the network, stored as log alpha) with 10 tests. On clean synthetic readings it recovers alpha from starts 2.5 times too low and 4 times too high. On the real noisy sensor file it gives alpha = 0.0476 against the true 0.05 (4.9% low) with 8000 steps; shorter runs gave 6 to 8% low. One seed, see `docs/inverse_results.md`

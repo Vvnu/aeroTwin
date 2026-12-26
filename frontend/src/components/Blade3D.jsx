@@ -3,16 +3,27 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { createBladeGeometry } from './bladeGeometry'
 import { applyVertexColors, fakeField } from './colorMap'
+import { createSensorGroup, disposeSensorGroup } from './SensorMarkers'
 
 const HOME_POSITION = new THREE.Vector3(5, 4, 7)
 const HOME_TARGET = new THREE.Vector3(0.3, 3, 0)
 
-export default function Blade3D({ wireframe = false, resetKey = 0, values = null, min = 0, max = 1 })  {
+export default function Blade3D({
+  wireframe = false,
+  resetKey = 0,
+  values = null,
+  min = 0,
+  max = 1,
+  sensorPositions = null,
+  showSensors = true,
+}) {
   const mountRef = useRef(null)
   const materialRef = useRef(null)
   const cameraRef = useRef(null)
   const controlsRef = useRef(null)
   const geometryRef = useRef(null)
+  const sceneRef = useRef(null)
+  const sensorGroupRef = useRef(null)
 
   // Build the scene once
   useEffect(() => {
@@ -50,6 +61,7 @@ export default function Blade3D({ wireframe = false, resetKey = 0, values = null
     const geometry = createBladeGeometry()
     applyVertexColors(geometry, fakeField(geometry))
     geometryRef.current = geometry
+    sceneRef.current = scene
     const material = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
@@ -97,6 +109,28 @@ export default function Blade3D({ wireframe = false, resetKey = 0, values = null
   }, [values, min, max])
 
 
+
+    // Add one marker per sensor to the scene
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene) return
+    const group = createSensorGroup(sensorPositions)
+    if (!group) return
+    scene.add(group)
+    sensorGroupRef.current = group
+    return () => {
+      scene.remove(group)
+      disposeSensorGroup(group)
+      sensorGroupRef.current = null
+    }
+  }, [sensorPositions])
+
+  // Show or hide the markers
+  useEffect(() => {
+    if (sensorGroupRef.current) sensorGroupRef.current.visible = showSensors
+  }, [showSensors, sensorPositions])
+
+  
   // Wireframe on/off (used on Day 4)
   useEffect(() => {
     if (materialRef.current) materialRef.current.wireframe = wireframe

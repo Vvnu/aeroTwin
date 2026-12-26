@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Blade3D from './components/Blade3D'
 import Legend from './components/Legend'
+import SensorMarkers, { useSensorPositions } from './components/SensorMarkers'
 
 const VERTEX_COUNT = 1968 // 41 rings x 48 points, same as mesh_vertices.json
 const WINDOW_SECONDS = 10 // the file's scaled time (0 to 1) is shown as a 10 second window
@@ -38,6 +39,8 @@ export default function App() {
   const [wireframe, setWireframe] = useState(false)
   const [resetKey, setResetKey] = useState(0)
   const [timeIndex, setTimeIndex] = useState(0)
+  const [showSensors, setShowSensors] = useState(true)
+  const sensors = useSensorPositions()
   const [predictions, setPredictions] = useState({ status: 'loading', data: null, error: '' })
 
   // Load the real predictions once, with loading and error states
@@ -83,6 +86,8 @@ export default function App() {
     message = `${predictions.error}. The colours shown are a placeholder, not real predictions.`
   }
 
+    if (sensors.status === 'error') message += ` Sensors: ${sensors.error}.`
+
   return (
     <div className="app">
       <header className="app-header">
@@ -95,6 +100,7 @@ export default function App() {
             {wireframe ? 'Solid view' : 'Wireframe'}
           </button>
           <button onClick={() => setResetKey((k) => k + 1)}>Reset view</button>
+          <SensorMarkers state={sensors} show={showSensors} onToggle={setShowSensors} />
         </div>
       </header>
       <div className="stage">
@@ -102,6 +108,8 @@ export default function App() {
           wireframe={wireframe}
           resetKey={resetKey}
           values={values}
+          sensorPositions={sensors.positions}
+          showSensors={showSensors}
           min={range.min}
           max={range.max}
         />

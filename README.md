@@ -249,3 +249,7 @@ the blade vertices from `mesh_vertices.json`) -> `predictions.json` -> the dashb
 ### 26 Dec 2026 (Week 3)
 
 - V: first inverse solver `ml/inverse.py` (alpha is trained together with the network, stored as log alpha) with 10 tests. On clean synthetic readings it recovers alpha from starts 2.5 times too low and 4 times too high. On the real noisy sensor file it gives alpha = 0.0476 against the true 0.05 (4.9% low) with 8000 steps; shorter runs gave 6 to 8% low. One seed, see `docs/inverse_results.md`
+
+### 28 Dec 2026 (Week 3)
+
+- V: `ml/sensor_study.py` (with `tests/test_sensor_study.py`) runs the inverse solver with 16, 8, 4 and 2 training sensors, extra noise (+0.05, +0.10) and a start guess of 0.2. One seed each: alpha stays 8 to 13% below the true 0.05 in every setting, with no clear trend over sensor count, so the low bias is not caused by too few sensors. Three seeds are still to run, see `docs/inverse_results.md`

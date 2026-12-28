@@ -40,6 +40,9 @@ export default function App() {
   const [resetKey, setResetKey] = useState(0)
   const [timeIndex, setTimeIndex] = useState(0)
   const [showSensors, setShowSensors] = useState(true)
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const [loop, setLoop] = useState(true)
   const sensors = useSensorPositions()
   const [predictions, setPredictions] = useState({ status: 'loading', data: null, error: '' })
 
@@ -79,14 +82,32 @@ export default function App() {
   const lastTime = ready ? times[times.length - 1] : 0
   const seconds = ready && lastTime > 0 ? (times[timeIndex] / lastTime) * WINDOW_SECONDS : 0
 
+  // Playback: each tick moves the slider one step. One step is one second of the
+  // 10 second window at 1x speed. At the end it loops back to the start, or stops.
+  useEffect(() => {
+    if (!playing || times.length < 2) return
+    const last = times.length - 1
+    const delay = ((WINDOW_SECONDS / last) * 1000) / speed
+    const timer = setTimeout(() => {
+      if (timeIndex < last) setTimeIndex(timeIndex + 1)
+      else if (loop) setTimeIndex(0)
+      else setPlaying(false)
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [playing, speed, loop, timeIndex, times.length])
+
+  const togglePlay = () => {
+    if (!playing && timeIndex >= times.length - 1) setTimeIndex(0)
+    setPlaying((p) => !p)
+  }
+
   let message = 'Loading predictions...'
   if (ready) {
     message = `Real predictions loaded: ${times.length} time steps`
   } else if (predictions.status === 'error') {
     message = `${predictions.error}. The colours shown are a placeholder, not real predictions.`
   }
-
-    if (sensors.status === 'error') message += ` Sensors: ${sensors.error}.`
+  if (sensors.status === 'error') message += ` Sensors: ${sensors.error}.`
 
   return (
     <div className="app">
@@ -136,6 +157,22 @@ export default function App() {
             <div className="timebar-ends">
               <span>0 s</span>
               <span>{WINDOW_SECONDS} s</span>
+            </div>
+            <div className="timebar-controls">
+              <button onClick={togglePlay}>{playing ? 'Pause' : 'Play'}</button>
+              <select
+                aria-label="Playback speed"
+                value={speed}
+                onChange={(e) => setSpeed(Number(e.target.value))}
+              >
+                <option value={0.5}>0.5x</option>
+                <option value={1}>1x</option>
+                <option value={2}>2x</option>
+              </select>
+              <label>
+                <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
+                Loop
+              </label>
             </div>
           </div>
         )}

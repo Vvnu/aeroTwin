@@ -47,3 +47,12 @@ body { margin: 0; background: #0b1220; color: #e6edf7; }
 .timebar-label span:last-child { color: #e6edf7; font-weight: 600; }
 .timebar input[type="range"] { width: 100%; margin: 8px 0 4px; accent-color: #6fa8ff; }
 .toolbar button:disabled { opacity: 0.5; cursor: not-allowed; }
+.timebar-controls { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.timebar-controls button, .timebar-controls select {
+  background: #16223c; color: #e6edf7; border: 1px solid #2c3d60;
+  padding: 4px 10px; border-radius: 6px; font: inherit; font-size: 0.8rem; cursor: pointer;
+}
+.timebar-controls label {
+  margin-left: auto; display: flex; align-items: center; gap: 4px;
+  font-size: 0.8rem; color: #8fa3c4;
+}

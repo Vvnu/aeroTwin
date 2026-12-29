@@ -30,7 +30,7 @@ export default function Blade3D({
     const mount = mountRef.current
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x0b1220)
+    scene.background = new THREE.Color(0x050505)
 
     const camera = new THREE.PerspectiveCamera(45, mount.clientWidth / mount.clientHeight, 0.1, 100)
     camera.position.copy(HOME_POSITION)
@@ -56,7 +56,7 @@ export default function Blade3D({
     scene.add(fillLight)
 
     // Floor grid and blade
-    scene.add(new THREE.GridHelper(12, 24, 0x2c3d60, 0x1c2842))
+    scene.add(new THREE.GridHelper(12, 24, 0x2a2a2a, 0x161616))
 
     const geometry = createBladeGeometry()
     applyVertexColors(geometry, fakeField(geometry))

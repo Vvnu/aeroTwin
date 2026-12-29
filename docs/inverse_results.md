@@ -33,6 +33,30 @@ Date: 26 Dec 2026 (Week 3, Day 1). Author: V. Code: `ml/inverse.py`, tests: `tes
 - Longer training with more points shrinks the alpha error (7.7% to 4.9%) and the field error (0.072 to 0.042).
 - All runs give alpha slightly too low. We do not know why yet. A guess is under-training, but a longer run than 8000 steps was not tested, so this is not shown.
 
+## Sensor-count and noise study (28 Dec)
+Run with `python -m ml.sensor_study`. Real sensor file, 4000 steps, data weight 1, 2048 interior points, start guess 0.02 unless stated. The same 4 sensors are held out for scoring. ONE seed (0) per setting.
+
+| Setting | alpha | alpha error % | Field L2 | Held-out RMSE |
+|---|---|---|---|---|
+| 16 sensors (baseline) | 0.0461 | 7.7 | 0.072 | 0.0241 |
+| 8 sensors | 0.0462 | 7.6 | 0.069 | 0.0232 |
+| 4 sensors | 0.0449 | 10.1 | 0.077 | 0.0267 |
+| 2 sensors | 0.0455 | 9.0 | 0.079 | 0.0273 |
+| 16 sensors, +0.05 extra noise | 0.0449 | 10.2 | 0.080 | 0.0255 |
+| 16 sensors, +0.10 extra noise | 0.0437 | 12.5 | 0.088 | 0.0274 |
+| 16 sensors, start 0.2 | 0.0455 | 9.0 | 0.085 | 0.0260 |
+
+What the numbers show
+- Alpha stays within 8 to 13% of the truth in every setting, even with only 2 sensors or with extra noise 4 times the file's own noise (0.024 plus 0.10).
+- Fewer sensors and more noise make it a little worse (7.6% to 10 to 12.5%), but the steps are small.
+- Starting from 0.2 (4 times too high) or 0.02 (2.5 times too low) both end near 0.045 to 0.046, so the start guess does not matter here.
+- Every setting is again slightly below 0.05. The error is about the same with 2 and 16 sensors, so the low bias is NOT a sensor-count problem. The cause is still unknown.
+
+Limits of this study
+- One seed per setting. Differences of 1 to 3 percentage points (for example 9.0% with 2 sensors against 10.1% with 4) are probably within seed-to-seed spread, so no ranking of those settings should be claimed.
+- The 2-sensor and 4-sensor sets are random picks of whole sensors, so a different pick could give a different result.
+- The full 3-seed version (`python -m ml.sensor_study`, about 70 minutes) has not been run yet.
+
 ## Honest limits
 - One seed and one noise level. No spread is known yet.
 - Only the start 0.02 was run on the real file. Start 0.2 was tried on clean data only.
@@ -42,7 +66,7 @@ Date: 26 Dec 2026 (Week 3, Day 1). Author: V. Code: `ml/inverse.py`, tests: `tes
 
 ## Next
 - Other starts (0.2) and 3 seeds on the real file.
-- Study with 20, 10 and 5 sensors and extra noise.
+- 3 seeds for the sensor-count and noise study (1 seed done on 28 Dec).
 - Compare with Soujanya's finite difference baseline for alpha.
 
 ## Viva answers

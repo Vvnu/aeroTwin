@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Blade3D from './components/Blade3D'
 import Legend from './components/Legend'
 import SensorMarkers, { useSensorPositions } from './components/SensorMarkers'
+import AlphaPanel from './components/AlphaPanel'
 
 const VERTEX_COUNT = 1968 // 41 rings x 48 points, same as mesh_vertices.json
 const WINDOW_SECONDS = 10 // the file's scaled time (0 to 1) is shown as a 10 second window
@@ -139,6 +140,7 @@ export default function App() {
           max={range.max}
           label={ready && predictions.data.unit ? `Temperature (${predictions.data.unit})` : 'Temperature'}
         />
+        <AlphaPanel />
         {ready && (
           <div className="timebar">
             <div className="timebar-label">

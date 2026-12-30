@@ -51,7 +51,7 @@ export default function Blade3D({
     const keyLight = new THREE.DirectionalLight(0xffffff, 2.2)
     keyLight.position.set(5, 8, 6)
     scene.add(keyLight)
-    const fillLight = new THREE.DirectionalLight(0x6fa8ff, 1.0)
+    const fillLight = new THREE.DirectionalLight(0xd4d4d8, 1.0)
     fillLight.position.set(-6, 3, -4)
     scene.add(fillLight)
 

@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import Blade3D from './components/Blade3D'
 import Legend from './components/Legend'
 import SensorMarkers, { useSensorPositions } from './components/SensorMarkers'
+import InfoPanel from './components/InfoPanel'
 
 const VERTEX_COUNT = 1968 // 41 rings x 48 points, same as mesh_vertices.json
-const WINDOW_SECONDS = 10 // the file's scaled time (0 to 1) is shown as a 10 second window
+const WINDOW_SECONDS = 10
 
-// Returns a message if the file has the wrong shape, otherwise null
 function checkPredictions(data) {
   if (!data || !Array.isArray(data.times) || !Array.isArray(data.values)) {
     return 'predictions.json needs "times" and "values" lists'
@@ -40,13 +40,16 @@ export default function App() {
   const [resetKey, setResetKey] = useState(0)
   const [timeIndex, setTimeIndex] = useState(0)
   const [showSensors, setShowSensors] = useState(true)
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const [loop, setLoop] = useState(true)
+  const [showInfo, setShowInfo] = useState(false)
+
   const sensors = useSensorPositions()
   const [predictions, setPredictions] = useState({ status: 'loading', data: null, error: '' })
 
-  // Load the real predictions once, with loading and error states
   useEffect(() => {
     const controller = new AbortController()
-
     async function load() {
       try {
         const res = await fetch('/predictions.json', { signal: controller.signal })
@@ -59,50 +62,80 @@ export default function App() {
         }
         const problem = checkPredictions(data)
         if (problem) throw new Error(problem)
+        setTimeIndex(0)
         setPredictions({ status: 'ready', data, error: '' })
       } catch (err) {
         if (err.name === 'AbortError') return
         setPredictions({ status: 'error', data: null, error: err.message })
       }
     }
-
     load()
     return () => controller.abort()
   }, [])
 
   const ready = predictions.status === 'ready'
   const times = ready ? predictions.data.times : []
+  const safeIndex = ready ? Math.min(timeIndex, Math.max(0, times.length - 1)) : 0
   const range = ready ? valueRange(predictions.data) : { min: 0, max: 1 }
-  const values = ready ? predictions.data.values[timeIndex] : null
+  const values = ready ? predictions.data.values[safeIndex] : null
 
-  // Show the file's scaled time as seconds inside the 10 second window
   const lastTime = ready ? times[times.length - 1] : 0
-  const seconds = ready && lastTime > 0 ? (times[timeIndex] / lastTime) * WINDOW_SECONDS : 0
+  const seconds = ready && lastTime > 0 ? (times[safeIndex] / lastTime) * WINDOW_SECONDS : 0
+
+  useEffect(() => {
+    if (!playing || times.length < 2) return
+    const last = times.length - 1
+    const delay = ((WINDOW_SECONDS / last) * 1000) / speed
+    const timer = setTimeout(() => {
+      if (safeIndex < last) setTimeIndex(safeIndex + 1)
+      else if (loop) setTimeIndex(0)
+      else setPlaying(false)
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [playing, speed, loop, safeIndex, times.length])
+
+  const togglePlay = () => {
+    if (!playing && safeIndex >= times.length - 1) {
+      setTimeIndex(0)
+      setPlaying(true)
+      return
+    }
+    setPlaying((p) => !p)
+  }
 
   let message = 'Loading predictions...'
   if (ready) {
     message = `Real predictions loaded: ${times.length} time steps`
   } else if (predictions.status === 'error') {
-    message = `${predictions.error}. The colours shown are a placeholder, not real predictions.`
+    message = `${predictions.error}. Placeholder colours active.`
   }
-
-    if (sensors.status === 'error') message += ` Sensors: ${sensors.error}.`
+  if (sensors.status === 'error') message += ` Sensors: ${sensors.error}.`
 
   return (
     <div className="app">
       <header className="app-header">
-        <div>
+        <div className="brand">
           <h1>AeroTwin</h1>
-          <p>Digital twin dashboard for turbine blade heat prediction</p>
+          <p>Turbine blade heat digital twin</p>
         </div>
         <div className="toolbar">
-          <button onClick={() => setWireframe((w) => !w)}>
+          <button className="pill-btn" onClick={() => setWireframe((w) => !w)}>
             {wireframe ? 'Solid view' : 'Wireframe'}
           </button>
-          <button onClick={() => setResetKey((k) => k + 1)}>Reset view</button>
+          <button className="pill-btn" onClick={() => setResetKey((k) => k + 1)}>
+            Reset view
+          </button>
           <SensorMarkers state={sensors} show={showSensors} onToggle={setShowSensors} />
+          <button
+            className={`pill-btn info-btn ${showInfo ? 'active' : ''}`}
+            onClick={() => setShowInfo((o) => !o)}
+            aria-label="Toggle project info"
+          >
+            i Info
+          </button>
         </div>
       </header>
+
       <div className="stage">
         <Blade3D
           wireframe={wireframe}
@@ -113,16 +146,18 @@ export default function App() {
           min={range.min}
           max={range.max}
         />
+
         <Legend
           min={range.min}
           max={range.max}
           label={ready && predictions.data.unit ? `Temperature (${predictions.data.unit})` : 'Temperature'}
         />
+
         {ready && (
           <div className="timebar">
             <div className="timebar-label">
               <span>Time</span>
-              <span>{seconds.toFixed(1)} s</span>
+              <strong>{seconds.toFixed(1)} s</strong>
             </div>
             <input
               type="range"
@@ -130,16 +165,65 @@ export default function App() {
               min={0}
               max={times.length - 1}
               step={1}
-              value={timeIndex}
+              value={safeIndex}
               onChange={(e) => setTimeIndex(Number(e.target.value))}
             />
             <div className="timebar-ends">
               <span>0 s</span>
               <span>{WINDOW_SECONDS} s</span>
             </div>
+            <div className="timebar-controls">
+              <button className="pill-btn primary-btn" onClick={togglePlay}>
+                {playing ? 'Pause' : 'Play'}
+              </button>
+              <select
+                aria-label="Playback speed"
+                value={speed}
+                onChange={(e) => setSpeed(Number(e.target.value))}
+              >
+                <option value={0.5}>0.5x</option>
+                <option value={1}>1x</option>
+                <option value={2}>2x</option>
+              </select>
+              <label className="loop-toggle">
+                <input
+                  type="checkbox"
+                  checked={loop}
+                  onChange={(e) => setLoop(e.target.checked)}
+                />
+                Loop
+              </label>
+            </div>
           </div>
         )}
-        <div className={`status status-${predictions.status}`}>{message}</div>
+
+        <div className={`status status-${predictions.status}`}>
+          <span
+            className={`dot ${
+              predictions.status === 'ready'
+                ? 'dot-green'
+                : predictions.status === 'error'
+                ? 'dot-red'
+                : 'dot-neutral'
+            }`}
+          />
+          {message}
+        </div>
+
+        <InfoPanel
+          open={showInfo}
+          onClose={() => setShowInfo(false)}
+          ready={ready}
+          predictions={predictions}
+          sensors={sensors}
+          timeIndex={safeIndex}
+          seconds={seconds}
+          windowSeconds={WINDOW_SECONDS}
+          range={range}
+          speed={speed}
+          loop={loop}
+          vertexCount={VERTEX_COUNT}
+        />
       </div>
     </div>
   )

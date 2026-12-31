@@ -5,9 +5,10 @@ Infotact Solutions internship project, 10 Dec 2026 to 10 Jan 2027.
 
 ## Current status
 
-Week 2 of 4, as of 20 Dec 2026 (mid review week). The PINN now trains on the physics only, with no
-exact-solution labels, and its predictions are shown as a heatmap on the blade. The blade is still a
-generated placeholder shape, and the model is solved on a unit cube (see Known limitations).
+Week 3 of 4, as of 31 Dec 2026. The PINN trains on the physics only, with no exact-solution labels,
+its predictions are shown as a heatmap on the blade, and an inverse solver recovers alpha from the sensor
+readings. A FastAPI backend with a SQLite database now serves the model, sensors and results. The blade is
+still a generated placeholder shape, and the model is solved on a unit cube (see Known limitations).
 
 | Part                                                   | Status                 |
 | ------------------------------------------------------ | ---------------------- |
@@ -23,9 +24,10 @@ generated placeholder shape, and the model is solved on a unit cube (see Known l
 | PINN against finite difference report                  | Done, uses a stand-in model |
 | Temperature heatmap on the blade                       | Done (real predictions) |
 | Time slider                                            | Done (21 Dec)          |
-| Inverse problem (find alpha from sensors)              | First version (26 Dec) |
+| Inverse problem (find alpha from sensors)              | Done, sensor and noise study (26 to 28 Dec) |
 | GPU optimisation, comparison charts                    | Week 4                 |
-| FastAPI backend, SQLite, deployment                    | Planned                |
+| FastAPI backend and SQLite database                    | Done (29 Dec), dashboard not connected yet |
+| Deployment                                             | Planned                |
 
 ## Team and branches
 
@@ -96,7 +98,21 @@ writes `outputs/inverse_result.json`):
 
 ```bash
 python -m ml.inverse --alpha0 0.02 --steps 8000 --n-interior 4096
+python -m ml.export_inverse        # writes frontend/public/inverse_result.json and sensor_compare.json for the dashboard
 ```
+
+Backend API (needs `outputs/pinn.pt`; the SQLite database `outputs/aerotwin.db` is created and filled
+automatically from `data/sensor_data_clean.csv` and the result files in `outputs/`):
+
+```bash
+python -m backend.seed                                  # optional: rebuild the database (add --reset)
+uvicorn backend.app:create_app --factory --port 8000    # then open http://localhost:8000/docs
+```
+
+The main endpoints are `GET /api/frame?t=0.5&source=pinn` (temperature at every blade vertex; `source` is
+`pinn`, `exact`, `fd` or `diff`), `POST /api/predict` (temperature at any points), `GET /api/sensors`,
+`GET /api/sensors/{id}/readings`, `GET /api/readings.csv`, `GET /api/audit` and `GET /api/inverse`.
+`/docs` lists them all and lets you try them.
 
 Compare a model with the finite difference field (figures go to `docs/`):
 
@@ -147,15 +163,31 @@ Troubleshooting:
 - `ml/export_predictions.py` writes `frontend/public/predictions.json` for the dashboard
 - `ml/compare.py` model against the finite difference field
 - `ml/inverse.py` inverse problem: trains the network and alpha together from sensor readings
+- `ml/export_inverse.py` writes `frontend/public/inverse_result.json` (alpha history) and `sensor_compare.json` (measured against model per sensor)
+- `frontend/src/api.js` and `components/` `AnalyticsPanels`, `AlphaHistoryPanel`, `AuditPanel`, `SensorChart`, `charts/LineChart` backend-fed panels, and `frontend/analytics.html` for the page that shows them
+- `backend/` FastAPI service (`app.py`), SQLite storage (`db.py`) and `seed.py` that fills the database
 - `ml/pinn_deepxde.py` DeepXDE version of the PINN (cross-check)
 - `ml/train.py`, `ml/evaluate.py`, `ml/experiments.py` Week 1 baseline, evaluation, size comparison
 - `data/` synthetic sensor data and the finite difference reference fields
 - `solver/heat_fd.py` finite difference solver (2D and 3D)
+- `frontend/src/useFrames.js` loads the blade frames from the backend (`/api/frame`); `frontend/src/components/bladeExtras.css` styles the stats and alpha cards
 - `frontend/` React and Three.js dashboard; `frontend/public/mesh_vertices.json` and `predictions.json`
 - `tests/` automated checks
 - `docs/` explanations, results, audit, viva preparation, plans (`project_guide.md` explains every file)
 
-How the model reaches the screen: `train_pinn.py` -> `outputs/pinn.pt` -> `export_predictions.py` (reads
+Analytics page (alpha recovery, physics audit, sensor chart): start the backend, run `npm run dev` in
+`frontend/`, and open http://localhost:5173/analytics.html. It is a second page (`frontend/analytics.html`)
+built from `components/AnalyticsPanels.jsx`, which reads from the backend (`frontend/src/api.js`, default
+`http://localhost:8000`, override with `VITE_API_URL` in `frontend/.env.local`). The charts are plain SVG in
+`components/charts/LineChart.jsx`, no chart library. If the backend is not running the panels show a message
+with the command to start it. `AlphaPanel.jsx` (the compact panel for the blade page) is a separate component
+that reads `inverse_result.json` from `frontend/public/`.
+
+How the backend fits in: the dashboard can ask `backend/app.py` for a frame at any time `t` instead of
+reading the 11 fixed frames in `predictions.json`. The API loads `outputs/pinn.pt`, reads sensors and results
+from `outputs/aerotwin.db`, and answers in JSON. The dashboard does not call it yet.
+
+How the model reaches the screen today: `train_pinn.py` -> `outputs/pinn.pt` -> `export_predictions.py` (reads
 the blade vertices from `mesh_vertices.json`) -> `predictions.json` -> the dashboard colours each vertex.
 
 ## Known limitations
@@ -168,8 +200,11 @@ the blade vertices from `mesh_vertices.json`) -> `predictions.json` -> the dashb
   solution never goes below 0). The cold faces check passes at 6000 steps but failed at 3000 steps.
 - The audit judges against one smooth exact solution; it says nothing about sharp or moving heat sources.
 - `docs/pinn_vs_fd.md` was made with a stand-in model; rerun it with `outputs/pinn.pt` to replace it.
-- Sensor data is synthetic. The inverse problem is a first version: one seed, one noise level, alpha recovered
-  about 5% too low (`docs/inverse_results.md`); noise and sensor-count studies are not done yet.
+- Sensor data is synthetic (made from the exact solution plus noise and faults). The inverse problem recovers
+  alpha 5 to 13% too low in every run, and the cause is not known (`docs/inverse_results.md`). The noise and
+  sensor-count study has 3 seeds for only 3 of its 7 settings.
+- The backend has no login, and the database is rebuilt from files, so it is a development service, not a
+  deployed one.
 
 ## Progress log
 
@@ -253,3 +288,13 @@ the blade vertices from `mesh_vertices.json`) -> `predictions.json` -> the dashb
 ### 28 Dec 2026 (Week 3)
 
 - V: `ml/sensor_study.py` (with `tests/test_sensor_study.py`) runs the inverse solver with 16, 8, 4 and 2 training sensors, extra noise (+0.05, +0.10) and a start guess of 0.2. One seed each: alpha stays 8 to 13% below the true 0.05 in every setting, with no clear trend over sensor count, so the low bias is not caused by too few sensors. Three seeds are still to run, see `docs/inverse_results.md`
+
+### 29 Dec 2026 (Week 3)
+
+- V: read the brief, handbook and assignment letter again and listed what is missing (`docs/upgrade_plan.md`). Built the backend: `backend/app.py` (FastAPI), `backend/db.py` (SQLite) and `backend/seed.py`, with 31 tests in `tests/test_backend.py`. It serves a frame at any time for four sources (PINN, exact, finite difference, PINN minus finite difference), predictions at any points, sensors with their readings, a CSV download, and the stored audit and inverse results. Checked against the real model: 20000 points are predicted in about 12 ms on the CPU of the machine used for the check (not a CFD comparison). The dashboard blade is not connected to it yet. Also added backend-fed analytics panels (alpha recovery with the true value, audit pass/fail per check, measured against model for any sensor) as dependency-free SVG components with hover, keyboard and table view, on their own page `analytics.html`; checked in a headless browser against the real backend
+
+### 30 and 31 Dec 2026 (Week 3)
+
+- V: pushed the backend and the analytics page (pull request 43). Added `ml/export_inverse.py` (with 10 tests): after `python -m ml.inverse` it writes `frontend/public/inverse_result.json` and `sensor_compare.json`, the files the alpha panel reads. Put fastapi, uvicorn and httpx into `requirements.txt` and the analytics page into the Vite build, which the first push had left out. Followed Soujanya's review of `ml/inverse.py` (`docs/inverse_review.md`): a NaN reading now stops training with a message, `alpha0` must be a positive number, a misspelled weight name is rejected, and five new tests cover these and the far-off starts. The data weight question is still open (her runs and mine disagree)
+- Soujanya: review of `ml/inverse.py` (`docs/inverse_review.md`, five comments); finite difference baseline for alpha (`docs/inverse_fd_baseline.md`, `ml/inverse_fd_study.py`)
+- V: the blade page now reads its frames from the backend (`/api/frame`, 21 time steps) with a data source choice (PINN, exact solution, finite difference, PINN minus finite difference), a statistics card for the current frame (hottest, coolest, mean), a link to the analytics page and a sensor CSV download. If the backend is not running it falls back to `predictions.json`, as before. Praveen's `AlphaPanel` is now on the page (bottom left) and shows the real `inverse_result.json`. Checked in a headless browser against the real backend and with the backend switched off, no console errors. Clicking a sensor marker does not yet choose the sensor on the analytics page

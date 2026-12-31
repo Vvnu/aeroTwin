@@ -1,0 +1,40 @@
+/* Cards added to the blade page: frame statistics and the recovered alpha panel.
+   Same tokens as index.css (black glass, white text). */
+.stats-card,
+.alpha-panel {
+  position: absolute;
+  left: 20px;
+  z-index: 15;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 12px 14px;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  color: var(--text);
+}
+
+.stats-card { top: 130px; width: 190px; }
+.stats-title,
+.alpha-title { font-size: 0.78rem; font-weight: 600; margin-bottom: 8px; }
+.stats-grid,
+.alpha-rows {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  font-size: 0.78rem;
+}
+.stats-grid span,
+.alpha-rows span:nth-child(odd) { color: var(--muted); }
+
+.alpha-panel { bottom: 22px; width: 300px; }
+.alpha-chart { width: 100%; height: auto; margin-top: 8px; }
+.alpha-legend,
+.alpha-note,
+.alpha-msg { margin: 6px 0 0; font-size: 0.72rem; line-height: 1.4; color: var(--muted); }
+
+.toolbar a.pill-btn { text-decoration: none; display: inline-flex; align-items: center; }
+
+@media (max-width: 1100px) {
+  .alpha-panel { display: none; }
+}

@@ -126,6 +126,7 @@ export default function App() {
             Reset view
           </button>
           <SensorMarkers state={sensors} show={showSensors} onToggle={setShowSensors} />
+          <a className="pill-btn nav-link-btn" href="/analytics.html">Analytics</a>
           <button
             className={`pill-btn info-btn ${showInfo ? 'active' : ''}`}
             onClick={() => setShowInfo((o) => !o)}

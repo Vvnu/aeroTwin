@@ -1,3 +1,5 @@
+import AlphaPanel from './AlphaPanel'
+
 export default function InfoPanel({
   open,
   onClose,
@@ -29,7 +31,7 @@ export default function InfoPanel({
         <div className="info-header">
           <div>
             <h2>AeroTwin Info</h2>
-            <p className="info-sub">All project, mesh & live telemetry data</p>
+            <p className="info-sub">All project, mesh &amp; live telemetry data</p>
           </div>
           <button className="pill-btn" onClick={onClose} aria-label="Close info panel">
             Close
@@ -53,6 +55,10 @@ export default function InfoPanel({
                 {sensors.positions?.length || 0} loaded
               </span>
             </div>
+          </section>
+
+          <section className="info-card">
+            <AlphaPanel />
           </section>
 
           <section className="info-card">
@@ -80,7 +86,7 @@ export default function InfoPanel({
           </section>
 
           <section className="info-card">
-            <h3>Blade Mesh & Coordinates</h3>
+            <h3>Blade Mesh &amp; Coordinates</h3>
             <div className="info-row">
               <span>Structure</span>
               <strong>41 rings × 48 pts</strong>
@@ -104,14 +110,6 @@ export default function InfoPanel({
               All 20 sensor positions come from <code>data/sensor_data.csv</code> via{' '}
               <code>public/sensors.json</code>. Only 4 of 20 lie inside the blade cross-section
               because they were generated across the full unit cube rather than strictly on the surface.
-            </p>
-          </section>
-
-          <section className="info-card">
-            <h3>Model & Inverse Recovery</h3>
-            <p className="info-note">
-              Physics-Informed Neural Network (PINN) predicting 3D heat conduction. Place{' '}
-              <code>public/inverse_result.json</code> to display recovered vs. true thermal diffusivity (α).
             </p>
           </section>
         </div>

@@ -72,6 +72,11 @@ def train_inverse(cfg: dict, points: dict, data_xyzt, data_T, alpha0: float = 0.
                   seed: int = 0, weights: dict | None = None, lr_alpha: float = 0.01,
                   record_every: int = 50, verbose: bool = True):
     """Train network and alpha together. Returns (model, log_alpha, history)."""
+    if not (math.isfinite(alpha0) and alpha0 > 0):
+        raise ValueError(f"alpha0 must be a positive number, got {alpha0}")
+    unknown = set(weights or {}) - set(DEFAULT_WEIGHTS)
+    if unknown:
+        raise ValueError(f"unknown loss weight(s) {sorted(unknown)}; allowed: {sorted(DEFAULT_WEIGHTS)}")
     w = {**DEFAULT_WEIGHTS, **(weights or {})}
     torch.manual_seed(seed)
     model = TemperatureNet(**cfg["model"])
@@ -83,6 +88,8 @@ def train_inverse(cfg: dict, points: dict, data_xyzt, data_T, alpha0: float = 0.
     for step in range(1, steps + 1):
         opt.zero_grad()
         total, parts = inverse_loss(model, log_alpha, points, data_xyzt, data_T, w)
+        if not torch.isfinite(total):
+            raise FloatingPointError(f"loss is {float(total.detach())} at step {step}; check the readings for NaN")
         total.backward()
         opt.step()
         sched.step()

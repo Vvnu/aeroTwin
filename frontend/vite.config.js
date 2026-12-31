@@ -8,4 +8,8 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  build: {
+    // two pages: the blade view (index.html) and the analytics page (analytics.html)
+    rollupOptions: { input: { main: 'index.html', analytics: 'analytics.html' } },
+  },
 })

@@ -86,10 +86,40 @@ def test_a_different_hidden_alpha_is_found_too(points):
     assert abs(float(log_alpha.detach().exp()) - 0.08) / 0.08 < 0.15
 
 
-def test_alpha_stays_positive_even_from_a_bad_start(points):
+@pytest.mark.parametrize("start", [0.001, 1.0])
+def test_far_off_starts_still_recover_alpha(points, start):
+    # Review by Soujanya (docs/inverse_review.md): 50 times too small and 20 times too big both end near 0.047.
     x, T = make_synthetic_readings(0.05)
-    _, log_alpha, hist = train_inverse(_cfg(), points, x, T, alpha0=1e-4, steps=30, seed=0, verbose=False)
-    assert all(h["alpha"] > 0 for h in hist)
+    _, log_alpha, _ = train_inverse(_cfg(), points, x, T, alpha0=start, steps=1500, seed=0, weights=CLEAN, verbose=False)
+    assert abs(float(log_alpha.detach().exp()) - 0.05) / 0.05 < 0.12
+
+
+@pytest.mark.parametrize("bad", [0.0, -0.05, float("nan"), float("inf")])
+def test_invalid_start_value_is_rejected(points, bad):
+    x, T = make_synthetic_readings(0.05)
+    with pytest.raises(ValueError, match="alpha0"):
+        train_inverse(_cfg(), points, x, T, alpha0=bad, steps=5, verbose=False)
+
+
+def test_nan_reading_stops_training_with_a_clear_message(points):
+    x, T = make_synthetic_readings(0.05)
+    T[3] = float("nan")
+    with pytest.raises(FloatingPointError, match="NaN"):
+        train_inverse(_cfg(), points, x, T, steps=5, verbose=False)
+
+
+def test_misspelled_weight_name_is_rejected(points):
+    x, T = make_synthetic_readings(0.05)
+    with pytest.raises(ValueError, match="unknown loss weight"):
+        train_inverse(_cfg(), points, x, T, steps=5, weights={"dat": 10}, verbose=False)
+
+
+def test_without_the_data_term_alpha_is_not_recovered(points):
+    # Only the data says how fast the heat decays. With weight 0 alpha drifts away from 0.05.
+    x, T = make_synthetic_readings(0.05)
+    _, log_alpha, _ = train_inverse(_cfg(), points, x, T, alpha0=0.02, steps=1500, seed=0,
+                                    weights={**CLEAN, "data": 0.0}, verbose=False)
+    assert abs(float(log_alpha.detach().exp()) - 0.05) / 0.05 > 0.3
 
 
 def test_evaluate_reports_alpha_error():

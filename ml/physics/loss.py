@@ -23,7 +23,7 @@ import torch
 from torch import nn
 
 Model = Callable[[torch.Tensor], torch.Tensor]
-DEFAULT_WEIGHTS = {"pde": 1.0, "boundary": 1.0, "initial": 1.0}
+DEFAULT_WEIGHTS = {"pde": 1.0, "boundary": 1.0, "initial": 1.0, "sensor": 1.0}
 
 
 def derivatives(model: Model, xyzt: torch.Tensor):
@@ -67,18 +67,25 @@ def initial_loss(model: Model, initial: torch.Tensor) -> torch.Tensor:
     return (model(initial) - initial_condition(initial[:, :3])).pow(2).mean()
 
 
+def sensor_loss(model: Model, xyzt: torch.Tensor, temperature: torch.Tensor) -> torch.Tensor:
+    """Mean squared error against measured temperatures at sensor points."""
+    if xyzt.shape[0] == 0:
+        return xyzt.new_zeros(())
+    return (model(xyzt) - temperature).pow(2).mean()
+
+
 def total_loss(
     model: Model,
     points: dict[str, torch.Tensor],
     alpha: float,
     weights: dict[str, float] | None = None,
+    sensor: tuple[torch.Tensor, torch.Tensor] | None = None,
 ):
-    """Weighted sum of the three losses.
+    """Weighted sum of the physics losses and optional sensor measurements.
 
     points : dict with tensors "interior", "boundary", "initial", each (N, 4)
              (ml.collocation.to_torch gives exactly this).
-    Returns (total, parts) where parts holds the three unweighted losses as floats,
-    so each term can be logged and balanced.
+    sensor : optional (xyzt, temperature) tensors for hybrid forward training.
     """
     w = {**DEFAULT_WEIGHTS, **(weights or {})}
     parts = {
@@ -86,6 +93,8 @@ def total_loss(
         "boundary": boundary_loss(model, points["boundary"]),
         "initial": initial_loss(model, points["initial"]),
     }
+    if sensor is not None:
+        parts["sensor"] = sensor_loss(model, sensor[0], sensor[1])
     total = sum(w[k] * parts[k] for k in parts)
     return total, {k: float(v.detach()) for k, v in parts.items()}
 

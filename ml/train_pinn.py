@@ -21,6 +21,7 @@ from ml import collocation
 from ml.models.network import TemperatureNet
 from ml.physics.heat import exact_solution
 from ml.physics.loss import pde_residual, total_loss
+from ml.sensors import load_sensors
 
 CONFIG = Path(__file__).with_name("config.yaml")
 
@@ -52,26 +53,44 @@ def audit(model, alpha: float, n: int = 20000, n_res: int = 2000, seed: int = 12
 
 
 def train_pinn(cfg: dict, points: dict, steps: int, weights: dict | None = None, seed: int | None = None,
-               verbose: bool = True):
-    """Full-batch Adam on the physics loss. Returns (model, history), history = list of dicts."""
+               verbose: bool = True, sensor: tuple[torch.Tensor, torch.Tensor] | None = None):
+    """Full-batch Adam on the physics loss, optionally plus measured sensor temperatures.
+
+    Returns (model, history), history = list of dicts.
+    """
     torch.manual_seed(cfg["seed"] if seed is None else seed)
     model = TemperatureNet(**cfg["model"])
     opt = torch.optim.Adam(model.parameters(), lr=cfg["train"]["lr"])
-    # Cosine decay to 1% of the start lr. With a constant lr the last step can land on a spike
-    # (seen: loss 4.7e-4 at step 2500 jumped to 1.3e-2 at step 3000, error 0.44).
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=cfg["train"]["lr"] * 0.01)
     history = []
     for step in range(1, steps + 1):
         opt.zero_grad()
-        total, parts = total_loss(model, points, cfg["alpha"], weights)
+        total, parts = total_loss(model, points, cfg["alpha"], weights, sensor=sensor)
         total.backward()
         opt.step()
         sched.step()
         history.append({"step": step, "total": float(total.detach()), **parts})
         if verbose and (step % 500 == 0 or step == steps or step == 1):
+            sensor_term = f"  sensor {parts['sensor']:.2e}" if "sensor" in parts else ""
             print(f"step {step:5d}  total {history[-1]['total']:.2e}  pde {parts['pde']:.2e}  "
-                  f"boundary {parts['boundary']:.2e}  initial {parts['initial']:.2e}")
+                  f"boundary {parts['boundary']:.2e}  initial {parts['initial']:.2e}{sensor_term}")
     return model, history
+
+
+def thin_sensors(data, keep: int, seed: int):
+    """Keep whole randomly selected sensors (never individual rows)."""
+    if keep < 0:
+        raise ValueError("--sensors must be zero or positive")
+    ids = np.unique(data.sensor)
+    if keep > len(ids):
+        raise ValueError(f"--sensors cannot exceed the {len(ids)} sensors in {data}")
+    if keep == 0:
+        mask = np.zeros(len(data), dtype=bool)
+        return data.subset(mask)
+    if keep >= len(ids):
+        return data
+    chosen = np.random.default_rng(seed).permutation(ids)[:keep]
+    return data.subset(np.isin(data.sensor, chosen))
 
 
 def main() -> None:
@@ -86,6 +105,8 @@ def main() -> None:
     p.add_argument("--w-pde", type=float, default=1.0)
     p.add_argument("--w-boundary", type=float, default=1.0)
     p.add_argument("--w-initial", type=float, default=1.0)
+    p.add_argument("--sensors", type=int, default=None, help="number of whole sensors to use (0 = physics-only)")
+    p.add_argument("--w-sensor", type=float, default=1.0, help="weight of the measured-temperature loss")
     p.add_argument("--hole", type=parse_box, default=None, metavar="x0,x1,y0,y1,z0,z1",
                    help="remove all interior training points inside this box (for ml.audit)")
     p.add_argument("--name", default="pinn", help="output file stem (default pinn -> outputs/pinn.pt)")
@@ -104,9 +125,19 @@ def main() -> None:
         points["interior"] = points["interior"][keep]
     print(f"seed = {args.seed}; points: " + ", ".join(f"{k} {tuple(v.shape)}" for k, v in points.items()))
 
+    sensor = None
     weights = {"pde": args.w_pde, "boundary": args.w_boundary, "initial": args.w_initial}
+    if args.sensors is not None:
+        if args.sensors == 0:
+            print("sensors = 0; sensor readings = 0 (physics-only)")
+        else:
+            data = thin_sensors(load_sensors(), args.sensors, args.seed)
+            sensor = data.to_torch()
+            weights["sensor"] = args.w_sensor
+            print(f"sensors = {args.sensors}; sensor readings = {len(data)}")
+
     t0 = time.time()
-    model, history = train_pinn(cfg, points, args.steps, weights, args.seed)
+    model, history = train_pinn(cfg, points, args.steps, weights, args.seed, sensor=sensor)
     secs = time.time() - t0
 
     err, rms = audit(model, cfg["alpha"])

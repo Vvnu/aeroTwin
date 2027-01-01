@@ -10,3 +10,4 @@ outputs/
 *.pdf
 .env
 .DS_Store
+.vscode/

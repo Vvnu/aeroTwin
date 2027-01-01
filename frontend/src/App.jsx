@@ -3,6 +3,10 @@ import Blade3D from './components/Blade3D'
 import Legend from './components/Legend'
 import SensorMarkers, { useSensorPositions } from './components/SensorMarkers'
 import InfoPanel from './components/InfoPanel'
+import AlphaPanel from './components/AlphaPanel'
+import { API_BASE } from './api'
+import { SOURCES, loadBackendFrames } from './useFrames'
+import './components/bladeExtras.css'
 
 const VERTEX_COUNT = 1968 // 41 rings x 48 points, same as mesh_vertices.json
 const WINDOW_SECONDS = 10
@@ -44,34 +48,61 @@ export default function App() {
   const [speed, setSpeed] = useState(1)
   const [loop, setLoop] = useState(true)
   const [showInfo, setShowInfo] = useState(false)
+  const [source, setSource] = useState('pinn')
+  const [backend, setBackend] = useState('unknown') // 'unknown' | 'up' | 'down'
 
   const sensors = useSensorPositions()
   const [predictions, setPredictions] = useState({ status: 'loading', data: null, error: '' })
 
+  // Frames come from the backend (/api/frame). If the backend is not running, the saved
+  // predictions.json is used instead, so the blade still works on its own.
   useEffect(() => {
     const controller = new AbortController()
-    async function load() {
+    const { signal } = controller
+
+    async function loadFile() {
+      const res = await fetch('/predictions.json', { signal })
+      if (!res.ok) throw new Error(`predictions.json not found (HTTP ${res.status})`)
+      let data
       try {
-        const res = await fetch('/predictions.json', { signal: controller.signal })
-        if (!res.ok) throw new Error(`predictions.json not found (HTTP ${res.status})`)
-        let data
-        try {
-          data = await res.json()
-        } catch {
-          throw new Error('predictions.json is missing or is not valid JSON')
-        }
+        data = await res.json()
+      } catch {
+        throw new Error('predictions.json is missing or is not valid JSON')
+      }
+      const problem = checkPredictions(data)
+      if (problem) throw new Error(problem)
+      return { ...data, origin: 'file' }
+    }
+
+    async function load() {
+      setPredictions((p) => ({ ...p, status: p.data ? 'ready' : 'loading' }))
+      try {
+        const data = await loadBackendFrames(source, signal)
         const problem = checkPredictions(data)
         if (problem) throw new Error(problem)
-        setTimeIndex(0)
+        setBackend('up')
         setPredictions({ status: 'ready', data, error: '' })
       } catch (err) {
         if (err.name === 'AbortError') return
-        setPredictions({ status: 'error', data: null, error: err.message })
+        if (source !== 'pinn') {
+          // the backend answered before, so this is a real error, not a missing backend
+          setPredictions({ status: 'error', data: null, error: err.message })
+          return
+        }
+        setBackend('down')
+        try {
+          const data = await loadFile()
+          setTimeIndex(0)
+          setPredictions({ status: 'ready', data, error: '' })
+        } catch (fileErr) {
+          if (fileErr.name === 'AbortError') return
+          setPredictions({ status: 'error', data: null, error: fileErr.message })
+        }
       }
     }
     load()
     return () => controller.abort()
-  }, [])
+  }, [source])
 
   const ready = predictions.status === 'ready'
   const times = ready ? predictions.data.times : []
@@ -103,9 +134,25 @@ export default function App() {
     setPlaying((p) => !p)
   }
 
+  let stats = null
+  if (values && values.length) {
+    let hi = -Infinity
+    let lo = Infinity
+    let sum = 0
+    for (const v of values) {
+      if (v > hi) hi = v
+      if (v < lo) lo = v
+      sum += v
+    }
+    stats = { hi, lo, mean: sum / values.length }
+  }
+  const sourceLabel = SOURCES.find((x) => x.id === source)?.label ?? source
+
   let message = 'Loading predictions...'
-  if (ready) {
-    message = `Real predictions loaded: ${times.length} time steps`
+  if (ready && predictions.data.origin === 'backend') {
+    message = `Live from the backend: ${sourceLabel}, ${times.length} time steps`
+  } else if (ready) {
+    message = `Backend not running, showing saved predictions.json (${times.length} time steps)`
   } else if (predictions.status === 'error') {
     message = `${predictions.error}. Placeholder colours active.`
   }
@@ -125,8 +172,28 @@ export default function App() {
           <button className="pill-btn" onClick={() => setResetKey((k) => k + 1)}>
             Reset view
           </button>
+          {backend === 'up' && (
+            <select
+              aria-label="Data source"
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+            >
+              {SOURCES.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          )}
           <SensorMarkers state={sensors} show={showSensors} onToggle={setShowSensors} />
-          <a className="pill-btn nav-link-btn" href="/analytics.html">Analytics</a>
+          <a className="pill-btn" href="/analytics.html">
+            Analytics
+          </a>
+          {backend === 'up' && (
+            <a className="pill-btn" href={`${API_BASE}/api/readings.csv`} download>
+              Sensor CSV
+            </a>
+          )}
           <button
             className={`pill-btn info-btn ${showInfo ? 'active' : ''}`}
             onClick={() => setShowInfo((o) => !o)}
@@ -197,6 +264,22 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {stats && (
+          <div className="stats-card" aria-label="Statistics for the current frame">
+            <div className="stats-title">This frame ({seconds.toFixed(1)} s)</div>
+            <div className="stats-grid">
+              <span>Hottest</span>
+              <strong>{stats.hi.toFixed(3)}</strong>
+              <span>Coolest</span>
+              <strong>{stats.lo.toFixed(3)}</strong>
+              <span>Mean</span>
+              <strong>{stats.mean.toFixed(3)}</strong>
+            </div>
+          </div>
+        )}
+
+        <AlphaPanel />
 
         <div className={`status status-${predictions.status}`}>
           <span

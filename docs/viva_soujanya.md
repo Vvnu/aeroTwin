@@ -1,4 +1,4 @@
-# Soujanya: Week 2 viva answers
+# Soujanya: Week 2 and Week 3 viva answers
 
 My part of AeroTwin: the finite difference solver, the synthetic sensor data, the collocation points, the
 hot-wall reference, the comparison of the PINN with the finite difference field, the sensor loader, and a
@@ -125,3 +125,52 @@ For the forward problem on a simple cube, the solver is simpler and accurate, wh
 
 **What would you do next?**
 Train longer, since V's results show that fixes the face error, and use `ml/sensors.py` for the inverse problem, scoring the recovered alpha against 0.05 with a tolerance of a few percent.
+
+---
+
+# Week 3: the inverse problem
+
+In Week 3 the question is turned round: given temperatures at a few sensors, find the diffusivity alpha. My part: datasets with a known hidden
+alpha, a classical finite difference fit as the baseline, the comparison with V's PINN, and a review of V's inverse solver.
+
+**What is the inverse problem?**
+Normally we know alpha and compute the temperature. Here we measure the temperature at a few sensors and must find alpha. The PINN does it by making alpha a trainable number. The classical way is to try values of alpha, run the solver, and keep the one whose simulated temperature matches the readings best.
+
+**How did you make data where the answer is hidden?**
+From the exact solution with a chosen alpha: 0.03, 0.05 and 0.08, not only the project's 0.05, because a method that works at one value may have memorised it. I added Gaussian noise of 0, 2 and 5 percent, where 2 percent means a standard deviation of 0.02. The files keep the true alpha in a separate field for scoring, and the loader keeps it away from the model. There are 9 files, each with 20 sensors and 420 readings.
+
+**How does the finite difference baseline work?**
+A loop: pick a trial alpha, run the finite difference solver, compare with the readings, and let scipy's least squares adjust alpha. It uses the same information as the PINN: the start shape, zero faces, and the readings. A fit takes 8 to 12 solver runs, about 5 to 7 seconds. Starting from 0.02 or 0.2 gives the same answer.
+
+**How accurate is it?**
+On clean data within 0.2%. On the nine noisy cases within 1.7% (hidden alpha 0.05), and over 540 fits with different noise draws none ended more than 10% off; the worst single error was 9.2%, with 5 sensors, 5% noise and the fast alpha of 0.08.
+
+**How does the PINN compare?**
+On the same readings (`docs/inverse_vs_fd.md`): the small PINN (32 x 3, 2500 steps, about 20 s) is 10 to 21% low with data weight 1 and 7 to 12% low with weight 10. A larger PINN (64 x 4, 4000 steps, about 160 s) is 3.0% low on 20 sensors with 2% noise and 7.8% low on 5 sensors with 5% noise. The FD fit is better and faster in every case I ran.
+
+**Does noise or the number of sensors matter more?**
+For the PINN, the number of sensors: with weight 1 its error goes from -10.6% (20 sensors) to -13.3% (10) to -20.5% (5), and is almost the same at 0, 2 and 5% noise. The FD fit hardly changes with either. So the PINN's error looks like a training error, not a noise error.
+
+**Does that show the PINN is a bad method?**
+No. The cube, the equation, the start shape and the faces are all known exactly, which is the easy case for a solver. A PINN may pay off where there is no fast solver or the geometry is awkward. I did not test that. I also used smaller settings than V's full run, and one seed.
+
+**Why is alpha low on the real sensor file?**
+Two causes. About 4 to 5 percent is in the data: the sensors drift upward, so the temperature looks as if it decays more slowly and alpha comes out too small. The FD fit, with no training, is also low there: 4.7% on average over 21 fits on V's seven cases. The rest, 3 to 9 points, is the PINN, which had not finished converging. I proved the drift on the FD fit by regenerating the file without it (+1.1% without drift, -4.8% without bias, +0.2% with noise only). I did not test the PINN without drift.
+
+**What does the "+/-" on the FD result mean?**
+The standard error from the random noise only. On the real file it is 0.0003, far smaller than the real 4% error, because the error comes from drift, which the model does not contain. An error bar never covers an error in the model.
+
+**What did you find in the review of V's inverse solver?**
+Five comments (`docs/inverse_review.md`). Alpha is kept positive by `exp(log_alpha)`, and starts from 0.001 or 1.0 still recover it. But NaN readings run silently to an alpha of NaN, invalid start values give an unclear error, misspelled loss-weight names are ignored, and the tests use only clean data with a loose 12% tolerance. On the data weight I first said the default of 1 was too small. That held for a small network, but a larger network showed no gain from weight 10, so I changed the comment to "not settled".
+
+**Was your first claim about the data weight wrong?**
+Partly. It was true for the small network (for example 5 sensors, 5% noise: -20% with weight 1, -12% with weight 10). With the larger network the difference disappeared (-7.8% against -8.5%, one seed each). I corrected the review instead of leaving it.
+
+**What are the limits of your Week 3 work?**
+The PINN ran with reduced settings, one seed and hidden alpha 0.05 only. The hidden-alpha data has Gaussian noise and no other faults. The FD fit is given the exact equation. Run times are from one CPU. And this is still a unit cube, not the blade.
+
+**A note on the Week 2 numbers.**
+The error figures in my Week 2 answers (4.3%, and 5.3% on the grid nodes) are for the 3000-step model. The task sheet says V's newer 6000-step model gives 0.0299 on the grid nodes, but I have not checked that number myself. I still have to re-run `docs/pinn_vs_fd.md` with that model, so quote the new figure only after I have.
+
+**What would you do next?**
+Re-run the report with the 6000-step model, run the PINN with three seeds at V's full setting, and read a real blade mesh (STL or OBJ) instead of a generated one. That last part is planned, not done.
